@@ -1,0 +1,3 @@
+#!/bin/sh
+# ace-gen: songs with ACE Music V1 Flash from the command line. See ace_gen.py or: ace-gen --help
+exec python3 "$(dirname "$0")/ace_gen.py" "$@"

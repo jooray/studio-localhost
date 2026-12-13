@@ -4,6 +4,7 @@
     {
       "id": "yue2-3b",
       "name": "YuE2-3B",
+      "short_name": "YuE2",
       "family": "yue2",
       "by": "M-A-P (Multimodal Art Projection)",
       "summary": "Full songs with vocals from a style description and lyrics, 48 kHz stereo.",
@@ -120,6 +121,114 @@
               "files": [
                 {"role": "backbone", "name": "YuE2-3B-Q8_0.gguf", "bytes": 3810232064, "sha256": "41121ce97786d7795a325bcf123ca196956c03bb252c9e75384cfc1f2fc19e6b", "url": "https://huggingface.co/Serveurperso/YuE2-GGUF/resolve/main/YuE2-3B-Q8_0.gguf?download=true"},
                 {"role": "vae", "name": "YuE2-Vae-F32.gguf", "bytes": 530497344, "sha256": "93e49dfb1970e89ad64cacb17cf13b5d05f6bb30ef7ed3adae3050bcb728638a", "url": "https://huggingface.co/Serveurperso/YuE2-GGUF/resolve/main/YuE2-Vae-F32.gguf?download=true"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ace-music-v1-flash",
+      "name": "ACE Music V1 Flash",
+      "short_name": "ACE Flash",
+      "family": "ace",
+      "by": "ACE Music (TimeDomain, Inc.)",
+      "summary": "Full songs up to 10 minutes with vocals in 30 languages, 48 kHz stereo. Plans the song, writes the score, then records.",
+      "homepage": "https://acemusic.ai",
+      "attribution": {"text": "ACE Music", "url": "https://acemusic.ai"},
+      "licence": {
+        "spdx": "LicenseRef-ACE-Music-v1-Flash-Community",
+        "name": "ACE Music v1 Flash Community License Agreement",
+        "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE",
+        "summary": "Use is allowed, also commercially, up to USD 500,000 yearly revenue, under the Acceptable Use Policy (Exhibit A of the licence). Copyright \u00a9 2026 TimeDomain, Inc."
+      },
+      "features": {
+        "generate": true,
+        "instrumental": true,
+        "extend": false,
+        "rerender": true,
+        "abc_score": true,
+        "lyrics_sections": true,
+        "planning_modes": ["score", "off"],
+        "redo_from": true,
+        "plan_controls": true
+      },
+      "limits": {
+        "max_seconds": 600,
+        "max_tokens": 15000,
+        "frame_rate": 25,
+        "sample_rate": 48000,
+        "steps": [8, 15],
+        "default_steps": 15
+      },
+      "formats": [
+        {
+          "id": "mlx",
+          "engines": ["sidecar-ace-mlx"],
+          "kind": "files",
+          "requires": {"memory_bytes": 15000000000},
+          "repo": "ACE-Music/ACE-Music-V1-Flash",
+          "revision": "24af681c6be59f85cca8213a898de2e0b854ea04",
+          "licence_note": "Weights by TimeDomain, Inc. (ACE Music v1 Flash Community License); the language model is based on Qwen3.5-2B-Base (Apache-2.0).",
+          "runtime": {
+            "name": "acemusic",
+            "repo": "https://github.com/ACE-Music/ACE-Music-V1-Flash.git",
+            "commit": "dfce24a0d9d371cdaca65fc4b2b7ffcbaea9f43b",
+            "licence": "Apache-2.0"
+          },
+          "variants": [
+            {
+              "id": "bf16",
+              "name": "Full weights",
+              "note": "Quantized to 4 or 8 bits when loaded",
+              "files": [
+                {"role": "decoder", "name": "decoder/config.json", "bytes": 144, "sha256": "f1a440488800691f618fa7a8141dab9802a286f539e0a1ab6be0c885f36fd080", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/decoder/config.json?download=true"},
+                {"role": "decoder", "name": "decoder/weights.safetensors", "bytes": 724341928, "sha256": "e36eb8810b8eb80ab82de01996c911a3633eeb4b7ddb0c54c7ca469219790d77", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/decoder/weights.safetensors?download=true"},
+                {"role": "dit", "name": "dit/config.json", "bytes": 2580, "sha256": "4a99c114858753c95bc1a11f5a5abcb3b5d3373dd9adbc8c4575ba08682979b4", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/dit/config.json?download=true"},
+                {"role": "dit", "name": "dit/tokenizer/merges.txt", "bytes": 3353259, "sha256": "a9d356d7bdf1ef4949e3e748e95b8e10ad9d4e2e838eddc38a0a7b6b94d1db8d", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/dit/tokenizer/merges.txt?download=true"},
+                {"role": "dit", "name": "dit/tokenizer/tokenizer_config.json", "bytes": 16709, "sha256": "49e2b6e395f959f077f1e992b338919c0d4a9732fc6e613995e06557f843500c", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/dit/tokenizer/tokenizer_config.json?download=true"},
+                {"role": "dit", "name": "dit/tokenizer/tokenizer.json", "bytes": 12807982, "sha256": "5f9e4d4901a92b997e463c1f46055088b6cca5ca61a6522d1b9f64c4bb81cb42", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/dit/tokenizer/tokenizer.json?download=true"},
+                {"role": "dit", "name": "dit/tokenizer/vocab.json", "bytes": 6722759, "sha256": "ce99b4cb2983d118806ce0a8b777a35b093e2000a503ebde25853284c9dfa003", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/dit/tokenizer/vocab.json?download=true"},
+                {"role": "dit", "name": "dit/weights.safetensors", "bytes": 5875962576, "sha256": "338b34787ac0dd4b35310de62f6025bd0a1fd4a33e89daf0aa602cc2f1252db9", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/dit/weights.safetensors?download=true"},
+                {"role": "drafter", "name": "drafter/config.json", "bytes": 1433, "sha256": "d25d45ce88c30fc28690bdfafaafb12278a6db889ecb7d73529e4dc24892fa29", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/drafter/config.json?download=true"},
+                {"role": "drafter", "name": "drafter/model.safetensors", "bytes": 3112621250, "sha256": "7e7eb20cabb49896bba6128b68b96dc05a51d9af68e14969dcb048421e135ed9", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/drafter/model.safetensors?download=true"},
+                {"role": "licence", "name": "LICENSE", "bytes": 14145, "sha256": "a1a67b8bb86ac2b13a203a5029acf119c79b72f6e7c8715d848d5fe1316a4f16", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/LICENSE?download=true"},
+                {"role": "licence", "name": "LICENSE-APACHE-2.0.txt", "bytes": 11358, "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/LICENSE-APACHE-2.0.txt?download=true"},
+                {"role": "lm", "name": "lm/config.json", "bytes": 2671, "sha256": "fc4de93e15cbfeda620e3bc1d9d149005fab6d785988f68235aa57f03a7c9a45", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/lm/config.json?download=true"},
+                {"role": "lm", "name": "lm/chat_template.jinja", "bytes": 7755, "sha256": "273d8e0e683b885071fb17e08d71e5f2a5ddfb5309756181681de4f5a1822d80", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/lm/chat_template.jinja?download=true"},
+                {"role": "lm", "name": "lm/loop/config.json", "bytes": 105, "sha256": "f29204824559f53becbb0ac54f29e12ffcc2ea61339c6b63314dbffe9e66a4cf", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/lm/loop/config.json?download=true"},
+                {"role": "lm", "name": "lm/loop/weights.safetensors", "bytes": 8397032, "sha256": "c89242cc2f040dc5c845f7c200cc2eb699a5158362968727b1d09ee0beb42c75", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/lm/loop/weights.safetensors?download=true"},
+                {"role": "lm", "name": "lm/model.safetensors", "bytes": 3896914424, "sha256": "f0349b60748138c2fb4cfade8c14ef9bfb6cb42336664b50470fef64fd213f88", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/lm/model.safetensors?download=true"},
+                {"role": "lm", "name": "lm/preprocessor_config.json", "bytes": 390, "sha256": "27225450ac9c6529872ee1924fcb0962ff5634834f817040f444118116f4e516", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/lm/preprocessor_config.json?download=true"},
+                {"role": "lm", "name": "lm/processor_config.json", "bytes": 1192, "sha256": "d601e2fe0de1bc11852de3aa843f01a1677ca84f4dc743916c9ce4b8d30fb384", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/lm/processor_config.json?download=true"},
+                {"role": "lm", "name": "lm/tokenizer_config.json", "bytes": 1167, "sha256": "1c1b379d36cfe15f429377390bbd59f8668051231a5e1ffe0ea0ee32ca3f8937", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/lm/tokenizer_config.json?download=true"},
+                {"role": "lm", "name": "lm/tokenizer.json", "bytes": 26084173, "sha256": "180dc437638af067d84fa6fc44cc14a0073785b6451684dd2a0c25115b4814e9", "url": "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/lm/tokenizer.json?download=true"}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "gguf",
+          "engines": ["android-native"],
+          "kind": "files",
+          "repo": "joorei/ACE-Music-V1-Flash-GGUF",
+          "requires": {"memory_bytes": 10500000000, "cpu_features": ["asimddp", "asimdhp"]},
+          "licence_note": "GGUF conversion of ACE Music v1 Flash (language model Q4_K_M, DiT Q8_0, decoder F16); based on ACE Music v1 Flash, https://acemusic.ai.",
+          "runtime": {
+            "name": "acemusic C++ programs",
+            "repo": "https://github.com/ACE-Music/ACE-Music-V1-Flash.git",
+            "commit": "dfce24a0d9d371cdaca65fc4b2b7ffcbaea9f43b",
+            "licence": "Apache-2.0 (llama.cpp and ggml: MIT)"
+          },
+          "variants": [
+            {
+              "id": "phone",
+              "name": "Phone (Q4_K_M LM, Q8_0 DiT)",
+              "note": "Needs a phone with 12 GB of memory",
+              "files": [
+                {"role": "lm", "name": "ACE-Music-V1-Flash-LM-Q4_K_M.gguf", "bytes": 1547020160, "sha256": "8f595f95ba7cf8a4d094a3383295cfa80201dd5da8cd1e11cb49ba8ba6f242be", "url": "https://huggingface.co/joorei/ACE-Music-V1-Flash-GGUF/resolve/4c1b059aeff83faaae44864fdf57d5fa79b9c6dc/ACE-Music-V1-Flash-LM-Q4_K_M.gguf?download=true"},
+                {"role": "dit", "name": "ACE-Music-V1-Flash-DiT-Q8_0.gguf", "bytes": 3684879136, "sha256": "747b0332ad4ac9c590b06ddc941a12538c1c1b2d307e58022e61f2691051845b", "url": "https://huggingface.co/joorei/ACE-Music-V1-Flash-GGUF/resolve/4c1b059aeff83faaae44864fdf57d5fa79b9c6dc/ACE-Music-V1-Flash-DiT-Q8_0.gguf?download=true"},
+                {"role": "decoder", "name": "ACE-Music-V1-Flash-Decoder-F16.gguf", "bytes": 362271648, "sha256": "084bc05be3790bc7331104c9a826e98eded162091c18c59bef93eacbf7cedbc2", "url": "https://huggingface.co/joorei/ACE-Music-V1-Flash-GGUF/resolve/4c1b059aeff83faaae44864fdf57d5fa79b9c6dc/ACE-Music-V1-Flash-Decoder-F16.gguf?download=true"}
               ]
             }
           ]

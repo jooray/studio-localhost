@@ -5,12 +5,14 @@ import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
+import '../../core/models/registry.dart';
 import '../../core/paths.dart';
 import '../../core/setup/model_setup.dart';
 import '../../core/studio.dart';
 import '../../state/generate_form.dart';
 import '../routes.dart';
 import '../theme.dart';
+import '../widgets/model_credit.dart';
 import '../widgets/sleeve.dart';
 
 /// The etched settings, opened from the cell beside Record. Only what the model supports.
@@ -64,6 +66,7 @@ class _RecordSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      if (studio.runnableModels.length > 1) const _ModelRow(),
                       QualityRow(
                         choices: f.stepChoices,
                         selected: f.steps,
@@ -113,6 +116,7 @@ class _RecordSheet extends StatelessWidget {
                 onSelect: (v) => f.update(() => f.sameSeed = v),
               ),
             if (!f.sameSeed) _SeedRow(f),
+                      if ((features?.planControls ?? false) && !f.covering) _PlanRow(f),
                       _TitleRow(f),
                       if ((features?.abcScore ?? false) && planning && f.effectiveMode != 'off') _ScoreRow(f),
                     ],
@@ -294,6 +298,76 @@ class ChoiceRow<T> extends StatelessWidget {
   }
 }
 
+/// Which model records the next song. One that is not set up yet opens the setup flow for it
+/// (licence, engine, weights); songs already recorded keep their own model.
+class _ModelRow extends StatelessWidget {
+  const _ModelRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final u = SleeveScale.of(context);
+    final studio = context.watch<Studio>();
+    final current = studio.model;
+    Future<void> pick(ModelSpec m) async {
+      if (m.id == current?.id) return;
+      final ready = studio.isInstalled(m);
+      await studio.selectModel(m.id);
+      if (!context.mounted) return;
+      if (!ready) {
+        Navigator.pop(context);
+        openSetup(context);
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: 12 * u, bottom: 8 * u),
+          child: Etched('Model', size: 12, color: Sleeve.inkMute),
+        ),
+        Row(
+          children: [
+            for (final m in studio.runnableModels)
+              Expanded(
+                child: Cell(
+                  selected: m.id == current?.id,
+                  frame: m.id == current?.id,
+                  onTap: () => pick(m),
+                  semanticLabel: '${m.name}${studio.isInstalled(m) ? '' : ', not set up yet'}',
+                  minHeight: 64,
+                  padding: EdgeInsets.symmetric(horizontal: 6 * u, vertical: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        m.shortName.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: SleeveType.etched(u, size: 13, color: m.id == current?.id ? Sleeve.ink : Sleeve.inkSoft, weight: FontWeight.w500),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        studio.isInstalled(m) ? 'up to ${formatDuration(m.limits.maxSeconds)}' : 'set up',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: SleeveType.etched(u, size: 11, color: m.id == current?.id ? Sleeve.inkSoft : Sleeve.inkMute),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (current?.attribution != null)
+          Padding(padding: EdgeInsets.only(top: 4 * u), child: ModelCredit(current, prefix: 'Model by')),
+        SizedBox(height: 6 * u),
+        const Rule(color: Sleeve.ruleFaint),
+      ],
+    );
+  }
+}
+
 class _SeedRow extends StatelessWidget {
   const _SeedRow(this.f);
   final GenerateForm f;
@@ -324,6 +398,49 @@ class _SeedRow extends StatelessWidget {
               GlyphButton(Glyph.dice, tooltip: 'New seed', size: 20, onTap: f.randomizeSeed),
             ],
           ),
+        ),
+        const Rule(color: Sleeve.ruleFaint),
+      ],
+    );
+  }
+}
+
+/// Tempo and key for the model's plan; empty fields leave them to the model.
+class _PlanRow extends StatelessWidget {
+  const _PlanRow(this.f);
+  final GenerateForm f;
+
+  @override
+  Widget build(BuildContext context) {
+    final u = SleeveScale.of(context);
+    Widget field(TextEditingController c, String hint, String label, {bool number = false}) => SleeveField(
+          controller: c,
+          style: SleeveType.value(u, size: 16),
+          maxLines: 1,
+          hint: hint,
+          keyboardType: number ? TextInputType.number : TextInputType.text,
+          semanticLabel: label,
+          onChanged: (_) => f.update(() {}),
+        );
+    final badBpm = f.bpm.text.trim().isNotEmpty && f.bpmValue == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 4 * u),
+          child: Row(
+            children: [
+              SizedBox(width: 120 * u, child: Etched('Tempo · key', size: 12, color: Sleeve.inkMute)),
+              SizedBox(width: 92 * u, child: field(f.bpm, 'BPM', 'Tempo in beats per minute', number: true)),
+              SizedBox(width: 16 * u),
+              Expanded(child: field(f.key, 'key, e.g. A minor', 'Key')),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.only(left: 120 * u, bottom: 8 * u),
+          child: Etched(badBpm ? 'Tempo: 20 to 300 BPM' : 'Empty: the model chooses', size: 11,
+              color: badBpm ? Sleeve.red : Sleeve.inkMute),
         ),
         const Rule(color: Sleeve.ruleFaint),
       ],

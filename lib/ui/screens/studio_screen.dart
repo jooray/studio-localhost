@@ -15,6 +15,7 @@ import '../frame.dart';
 import '../routes.dart';
 import '../theme.dart';
 import '../widgets/polar_plot.dart';
+import '../widgets/model_credit.dart';
 import '../widgets/sleeve.dart';
 import '../widgets/song_actions.dart';
 import 'record_sheet.dart';
@@ -523,22 +524,30 @@ class SheetHeader extends StatelessWidget {
     }
     // Quiet provenance of a reused prompt, until the user records or edits.
     final provenance = s == null && from != null ? Etched(from, size: 11, color: Sleeve.inkMute) : null;
+    // The credit the model's licence asks for where music is made and played (ACE Music).
+    final studio = context.watch<Studio>();
+    final model = s == null ? studio.model : studio.modelOf(s);
+    final credit = model?.attribution == null ? null : ModelCredit(model, size: inline ? 11 : 12);
+    final gap = SizedBox(width: 12 * SleeveScale.of(context));
     if (inline) {
       return Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          if (provenance != null) ...[Flexible(child: provenance), SizedBox(width: 12 * SleeveScale.of(context))],
+          if (provenance != null) ...[Flexible(child: provenance), gap],
           lead,
+          if (credit != null) ...[gap, credit],
         ],
       );
     }
-    if (provenance == null) return Row(children: [Flexible(child: lead)]);
-    // The number leads in full; the provenance gives way first.
+    if (provenance == null && credit == null) return Row(children: [Flexible(child: lead)]);
+    // The number leads; the provenance gives way first, then the status line. The credit the
+    // licence asks for always shows in full.
     return Row(
       children: [
-        lead,
-        SizedBox(width: 12 * SleeveScale.of(context)),
-        Expanded(child: Align(alignment: Alignment.centerRight, child: provenance)),
+        if (credit == null) lead else Flexible(child: lead),
+        gap,
+        Expanded(child: Align(alignment: Alignment.centerRight, child: provenance ?? const SizedBox.shrink())),
+        if (credit != null) ...[gap, credit],
       ],
     );
   }
@@ -790,6 +799,8 @@ class RecordRow extends StatelessWidget {
     final label = shown != null ? 'NEW $next' : '${busy ? 'QUEUE' : 'RECORD'} ${n > 1 ? '$next +${n - 1}' : next}';
     final sides = framed ? CellSides(top: !joined) : const CellSides.none();
     final summary = f.summary.split(' · ');
+    // The model (when there is a choice) shares the first line with the quality.
+    final lead = f.studio.runnableModels.length > 1 && summary.length > 2 ? 2 : 1;
     final small = SleeveType.etched(u, size: 11, color: Sleeve.inkSoft);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -825,8 +836,8 @@ class RecordRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 // Quality, then length and time: shrinks to fit rather than losing the time.
-                FittedBox(fit: BoxFit.scaleDown, child: Text(summary.first, maxLines: 1, softWrap: false, style: small)),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(summary.skip(1).join(' · '), maxLines: 1, softWrap: false, style: small)),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(summary.take(lead).join(' · '), maxLines: 1, softWrap: false, style: small)),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(summary.skip(lead).join(' · '), maxLines: 1, softWrap: false, style: small)),
               ],
             ),
           ),

@@ -7,6 +7,7 @@ import '../app_info.dart';
 import '../engine/engine.dart';
 import '../library/library.dart';
 import '../library/song.dart';
+import '../models/registry.dart';
 import '../studio.dart';
 
 /// Live state of a running job (what song.json does not hold while it runs).
@@ -99,6 +100,7 @@ class JobQueue extends ChangeNotifier {
   StreamSubscription<EngineEvent>? _sub;
   Timer? _ticker;
   bool _pumping = false;
+  bool _recovered = false;
 
   Engine? get engine => studio.engine;
 
@@ -124,13 +126,17 @@ class JobQueue extends ChangeNotifier {
   Future<void> start() async {
     final e = engine;
     if (e == null) return;
-    await e.warmUp();
-    if (!e.ownsQueue) {
+    // Recovery runs once, at the first start: later starts come from the queue switching
+    // engines for a song of another model, and that song is running.
+    final recover = !_recovered;
+    _recovered = true;
+    if (recover && !e.ownsQueue) {
       for (final s in library.songs.where((s) => s.status == SongStatus.running).toList()) {
         await library.patch(s, {'status': SongStatus.interrupted.name, 'error': 'The app quit while this was running.'});
       }
-      unawaited(_pump());
     }
+    await e.warmUp();
+    if (!e.ownsQueue) unawaited(_pump());
     _ticker ??= Timer.periodic(const Duration(seconds: 1), (t) {
       final r = running;
       if (r != null && live[r.id] != null) {
@@ -151,8 +157,10 @@ class JobQueue extends ChangeNotifier {
   /// Create a song and queue it. [fields]: kind, params, parent, source_dir, extend, cover.
   /// [prepare] runs on the new folder before the engine sees the song (e.g. copying a cover's
   /// recording into it).
-  Future<Song> submit(String title, Map<String, dynamic> fields, {Future<void> Function(Song song)? prepare}) async {
-    final ctx = studio.context();
+  /// [model]: a re-render or extension runs on its source song's model (default: the current one).
+  Future<Song> submit(String title, Map<String, dynamic> fields,
+      {Future<void> Function(Song song)? prepare, ModelSpec? model}) async {
+    final ctx = studio.context(model: model);
     final song = await library.create(title, {
       'kind': 'generate',
       'model': {
@@ -160,9 +168,9 @@ class JobQueue extends ChangeNotifier {
         'licence': ctx.model.licence.spdx,
         'format': ctx.format.id,
         'variant': ctx.variant.id,
-        'files': {for (final f in ctx.variant.files) f.role: studio.modelFilePath(f)},
+        'files': {for (final f in ctx.variant.files) f.role: studio.modelFilePath(f, ctx)},
       },
-      'engine': {'id': studio.engineDescriptor!.id, 'app_version': appVersion},
+      'engine': {'id': studio.descriptorFor(ctx.model)!.id, 'app_version': appVersion},
       ...fields,
     });
     if (prepare != null) await prepare(song);
@@ -230,12 +238,20 @@ class JobQueue extends ChangeNotifier {
 
   Future<void> _pump() async {
     if (_pumping) return;
-    final e = engine;
-    if (e == null || e.ownsQueue || running != null) return;
+    if (engine == null || engine!.ownsQueue || running != null) return;
     _pumping = true;
     try {
       final next = queued.firstOrNull;
       if (next == null) return;
+      // A song of another model than the running engine's: start the engine that runs it.
+      final m = studio.modelOf(next);
+      final e = m == null ? null : await studio.engineFor(m);
+      if (e == null) {
+        await library.patch(next, {'status': SongStatus.failed.name, 'error': 'No engine on this device runs ${m?.name ?? next.modelId}.'});
+        notifyListeners();
+        Future.microtask(_pump);
+        return;
+      }
       // A take that starts now is new until it is heard or liked; this also covers jobs queued
       // before the NEW mark existed.
       final s = await library.patch(next, {
@@ -306,6 +322,7 @@ class JobQueue extends ChangeNotifier {
           'engine_timing': r['engine_timing'],
           'section': r['section'],
           'seam': r['seam'],
+          'plan': r['plan'],
         },
         'timing': {
           'total_seconds': double.parse(((j?.elapsed.inMilliseconds ?? 0) / 1000).toStringAsFixed(2)),
@@ -328,10 +345,13 @@ class JobQueue extends ChangeNotifier {
 
   String get _key => engine?.descriptor.id ?? 'engine';
 
+  /// The calibration key of the engine that runs [m] (estimates before a song is queued).
+  String _keyFor(ModelSpec? m) => (m == null ? null : studio.descriptorFor(m)?.id) ?? _key;
+
   int _expectedFrames(Song s, LiveJob j) {
     if (j.tokenFrames != null) return j.tokenFrames!;
-    final fr = studio.model?.limits.frameRate ?? 25;
-    final maxTokens = studio.model?.limits.maxTokens ?? 9000;
+    final fr = studio.modelOf(s)?.limits.frameRate ?? 25;
+    final maxTokens = studio.modelOf(s)?.limits.maxTokens ?? 9000;
     if (s.kind == 'rerender') return ((library.byId(s.parentId)?.seconds ?? 60) * fr).round();
     final ext = s.extend;
     final cap = s.kind == 'extend'
@@ -344,25 +364,38 @@ class JobQueue extends ChangeNotifier {
   /// mastering (seconds per frame). Calibrated from finished songs; until then the fallbacks.
   /// The phone CPU fallbacks were measured on a Pixel 10 Pro Fold (Q5_K_M, 6 threads, a 2-minute
   /// song): about 0.85 frames/s composing and 0.21 s per frame and step mixing.
-  ({double tps, double nar, double vae, double listen}) _rates(String? precision) {
-    final fast = engine?.descriptor.runtime == 'mlx';
+  ({double tps, double nar, double vae, double listen, double setup}) _rates(String? precision, {ModelSpec? model}) {
+    final m = model ?? studio.model;
+    final key = _keyFor(m);
+    final fast = (m == null ? engine?.descriptor : studio.descriptorFor(m))?.fast ?? false;
+    // ACE Music: a small language model writes 25 tokens a second of song, and its audio decoder
+    // is the slow part. Measured on an M2 Max (4-bit, a 40 s song) and on a Pixel 10 Pro Fold
+    // (a 20 s song at 8 steps: 45 min, of which loading and planning 18 min, decoding 24 min).
+    final ace = m?.family == 'ace';
+    final d = ace
+        ? (fast ? (tps: 70.0, nar: 0.0013, vae: 0.012) : (tps: 3.0, nar: 0.06, vae: 2.4))
+        : (fast ? (tps: 40.0, nar: 0.0015, vae: 0.0015) : (tps: 0.85, nar: 0.2, vae: 0.02));
     return (
       // A cover's transcription, seconds per unit the engine reports (MLX: 30 s windows; the phone
       // pads the recording into one 300 s window).
-      listen: studio.settings.calib('listen_spu-$_key', fast ? 10 : 180),
-      tps: studio.settings.calib('ar_tps-$_key-${precision ?? 'q'}', fast ? 40 : 0.85),
-      nar: studio.settings.calib('nar_spfs-$_key', fast ? 0.0015 : 0.2),
-      vae: studio.settings.calib('vae_spf-$_key', fast ? 0.0015 : 0.02),
+      listen: studio.settings.calib('listen_spu-$key', fast ? 10 : 180),
+      // ACE Music loads its language model and plans the song (and its score) before any music.
+      setup: ace ? (fast ? 10.0 : 1100.0) : 0.0,
+      tps: studio.settings.calib('ar_tps-$key-${precision ?? 'q'}', d.tps),
+      nar: studio.settings.calib('nar_spfs-$key', d.nar),
+      vae: studio.settings.calib('vae_spf-$key', d.vae),
     );
   }
 
   /// How long a song of [seconds] at [steps] would take on this device, before it is queued.
   /// [compose] false: a re-render (the composed tokens are reused).
   /// [guided]: a style strength other than 1 composes with two branches (about 1.8x as long).
-  Duration estimate({required double seconds, required int steps, String? precision, bool compose = true, bool guided = false}) {
-    final r = _rates(precision);
-    final frames = seconds * (studio.model?.limits.frameRate ?? 25);
-    final t = (compose ? frames / r.tps * (guided ? guidedCost : 1) : 0) + frames * steps * r.nar + frames * r.vae;
+  /// [model]: the song's own model (default: the current one).
+  Duration estimate(
+      {required double seconds, required int steps, String? precision, bool compose = true, bool guided = false, ModelSpec? model}) {
+    final r = _rates(precision, model: model);
+    final frames = seconds * ((model ?? studio.model)?.limits.frameRate ?? 25);
+    final t = (compose ? r.setup + frames / r.tps * (guided ? guidedCost : 1) : 0) + frames * steps * r.nar + frames * r.vae;
     return Duration(seconds: t.round());
   }
 
@@ -370,7 +403,7 @@ class JobQueue extends ChangeNotifier {
 
   void _updateEta(Song s, LiveJob j) {
     final steps = s.solveSteps;
-    final rates = _rates(s.precision);
+    final rates = _rates(s.precision, model: studio.modelOf(s));
     final tps = rates.tps / (s.guided ? guidedCost : 1), narRate = rates.nar, vaeRate = rates.vae;
     final done = j.done ?? 0;
     final sinceMove = DateTime.now().difference(j.lastMoveAt).inMilliseconds / 1000;
@@ -396,6 +429,9 @@ class JobQueue extends ChangeNotifier {
         frames = total;
         upper = true;
         remaining += frames * steps * narRate + frames * vaeRate;
+      case 'nar' when j.unit == 'frames':
+        // Rendered in windows that are mixed and mastered together (ACE Music): one count for both.
+        remaining += left((j.total ?? frames) - done, steps * narRate + vaeRate, minUnits: 50);
       case 'nar':
         remaining += left((j.total ?? steps) - done, frames * narRate) + frames * vaeRate;
       case 'vae':
@@ -405,7 +441,7 @@ class JobQueue extends ChangeNotifier {
         remaining = 1;
       default:
         if (s.kind != 'rerender' && !s.composed) {
-          remaining += frames / tps;
+          remaining += frames / tps + (j.stage == 'semantic' ? 0 : rates.setup);
           upper = true;
         }
         if (s.kind == 'cover' && !s.transcribed) remaining += rates.listen;

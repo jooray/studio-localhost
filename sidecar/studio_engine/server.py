@@ -72,6 +72,7 @@ class Server:
             ("yue2", "mlx"): ("yue2.mlx", "MLXBackend"),
             ("yue2", "yue2cpp"): ("yue2.cpp", "Yue2CppBackend"),
             ("yue2", "torch"): ("yue2.torch_stub", "TorchBackend"),
+            ("ace", "ace"): ("ace.engine", "AceBackend"),
         }
         if (family, name) not in backends:
             raise ValueError(f"No backend {name!r} for the model family {family!r}")
@@ -221,6 +222,11 @@ def _save(backend, out, result, keep_latents=True, steps=None, **kw):
         from .yue2 import flow
         flow.write_latents(work, latents, int(steps), int(result["request"]["seed"]))
     (work / "preview.flac").unlink(missing_ok=True)
+    # The model's own plan of the song (ACE Music: tempo, key, metre, language, length).
+    meta = result.get("plan_metadata") or {}
+    plan = {k: meta[k] for k in ("bpm", "keyscale", "timesignature", "language", "duration") if meta.get(k) not in (None, "")}
+    if plan:
+        saved["plan"] = plan
     return saved
 
 
@@ -300,6 +306,14 @@ def _job_extend(backend, msg, cancel):
     backend.progress("post", "Splicing")
     render = result["audio"]
     samples_per_frame = backend.sample_rate // fr
+    if getattr(backend, "full_timeline", False):
+        # The backend kept the song up to the cut itself (ACE's retake): its result is the song.
+        section = {"start_frame": a, "end_frame": b, "start_seconds": a / fr, "end_seconds": b / fr,
+                   "source_frames": n, "new_frames": result.get("new_frames"), "add_seconds": msg.get("add_seconds")}
+        saved = _save(backend, out, result, keep_latents=False)
+        saved["seam"] = {"seam_sample": a * samples_per_frame, "crossfade_samples": 0, "used": "retake"}
+        saved["section"] = section
+        return saved
     if a == 0 or source.get("audio_path") is None:
         final, seam = render, {"seam_sample": 0, "crossfade_samples": 0, "used": "render"}
     else:

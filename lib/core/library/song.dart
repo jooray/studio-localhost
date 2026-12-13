@@ -87,6 +87,21 @@ class Song {
   String get style => params['style'] as String? ?? '';
   String get lyrics => params['lyrics'] as String? ?? '';
   String get mode => params['mode'] as String? ?? '';
+
+  /// The model's own plan of the song, when it makes one (ACE Music): "120 BPM · C# minor · 4/4 · en".
+  String? get planLine {
+    final p = meta['plan'];
+    if (p is! Map) return null;
+    final ts = p['timesignature']?.toString();
+    final parts = [
+      if (p['bpm'] is num) '${(p['bpm'] as num).round()} BPM',
+      if (p['keyscale'] is String) p['keyscale'] as String,
+      // ACE writes beats per bar ("4"); six is compound time.
+      if (ts != null && ts.isNotEmpty) ts.contains('/') ? ts : (ts == '6' ? '6/8' : '$ts/4'),
+      if (p['language'] is String && p['language'] != 'unknown') p['language'] as String,
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
   bool get instrumental => params['instrumental'] == true;
   int? get seed => (params['seed'] as num?)?.toInt();
   int? get steps => (params['steps'] as num?)?.toInt();

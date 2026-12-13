@@ -1,0 +1,80 @@
+diff --git a/src/cpp/src/backend.h b/src/cpp/src/backend.h
+index 59bd5c3..6f6e8a6 100644
+--- a/src/cpp/src/backend.h
++++ b/src/cpp/src/backend.h
+@@ -26,6 +26,13 @@ static int         g_backend_refs  = 0;
+ // Used for GGML CPU thread count: GEMM shares SIMD units across hyperthreads,
+ // so one thread per physical core is optimal.
+ static int backend_cpu_n_threads(void) {
++    // ACEMUSIC_THREADS overrides the count (Android passes its big and middle cores).
++    if (const char * env = getenv("ACEMUSIC_THREADS")) {
++        int v = atoi(env);
++        if (v > 0) {
++            return v;
++        }
++    }
+     int n = (int) std::thread::hardware_concurrency() / 2;
+     return n > 0 ? n : 1;
+ }
+diff --git a/src/cpp/tools/acemusic-audio.cpp b/src/cpp/tools/acemusic-audio.cpp
+index e96d8a2..9cfe9c9 100644
+--- a/src/cpp/tools/acemusic-audio.cpp
++++ b/src/cpp/tools/acemusic-audio.cpp
+@@ -82,7 +82,13 @@ int main(int argc, char ** argv) {
+     Dit          dit;
+     AudioDecoder decoder = {};
+     dit_load(&dit, dit_path, expected_refiner);
+-    audio_decoder_load(&decoder, decoder_path);
++    // studio-localhost: the decoder loads at the first decode, and "release" frees the DiT, so a
++    // phone never holds both models (render every window, release, then decode).
++    bool decoder_loaded = getenv("ACEMUSIC_LAZY_DECODER") == NULL;
++    bool dit_loaded     = true;
++    if (decoder_loaded) {
++        audio_decoder_load(&decoder, decoder_path);
++    }
+     TextCache prompts, lyrics;
+     printf("ready %s", ggml_backend_name(dit.backends.backend));
+     if (expected_refiner) {
+@@ -97,7 +103,9 @@ int main(int argc, char ** argv) {
+         std::string        command;
+         in >> command;
+         auto started = clock::now();
+-        if (command == "condition" || command == "dit") {
++        if ((command == "condition" || command == "dit") && !dit_loaded) {
++            printf("error dit-released\n");
++        } else if (command == "condition" || command == "dit") {
+             std::string tokens, prompt_path, lyric_path, reference, out;
+             if (command == "dit") {
+                 in >> tokens;
+@@ -128,7 +136,17 @@ int main(int argc, char ** argv) {
+                        (long long) (frames + (full_context ? frames % 2 : 0)), condition_seconds, since(started),
+                        (int) (prompt_hit && lyric_hit));
+             }
++        } else if (command == "release") {
++            if (dit_loaded) {
++                dit_free(&dit);
++                dit_loaded = false;
++            }
++            printf("ok %.6f\n", since(started));
+         } else if (command == "decode") {
++            if (!decoder_loaded) {
++                audio_decoder_load(&decoder, decoder_path);
++                decoder_loaded = true;
++            }
+             std::string latent_path, out;
+             int64_t     start_sample;
+             int         first_piece;
+@@ -142,7 +160,11 @@ int main(int argc, char ** argv) {
+         fflush(stdout);
+     }
+     // Release model buffers before the shared Metal device is destroyed at process exit.
+-    audio_decoder_free(&decoder);
+-    dit_free(&dit);
++    if (decoder_loaded) {
++        audio_decoder_free(&decoder);
++    }
++    if (dit_loaded) {
++        dit_free(&dit);
++    }
+     return 0;
+ }

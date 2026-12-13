@@ -18,6 +18,7 @@ import '../frame.dart';
 import '../routes.dart';
 import '../theme.dart';
 import '../widgets/polar_plot.dart';
+import '../widgets/model_credit.dart';
 import '../widgets/sleeve.dart';
 import '../widgets/song_actions.dart';
 import '../widgets/title_editor.dart';
@@ -182,6 +183,7 @@ class _DetailsState extends State<_Details> {
         ('Seed', '${song.seed ?? '–'}'),
         ('Steps', '${song.steps ?? '–'}${song.precision != null ? ' · ${song.precision}' : ''}'),
         if (song.mode.isNotEmpty) ('Plan', song.mode),
+        if (song.planLine != null) ('Music', song.planLine!),
         ('Made', _date(song.created)),
         if (song.kind != 'generate') ('Kind', song.kind),
         if (song.cover['source_name'] is String) ('Cover of', song.cover['source_name'] as String),
@@ -192,7 +194,10 @@ class _DetailsState extends State<_Details> {
           ('Stages', stages.entries.map((e) => '${e.key} ${(e.value as num).toStringAsFixed(0)}s').join(' · ')),
       ]),
       const SizedBox(height: 12),
-      Text(v.modelLine(song), style: SleeveType.etched(u, size: 11, color: Sleeve.inkMute)),
+      Row(children: [
+        Flexible(child: Text(v.modelLine(song), style: SleeveType.etched(u, size: 11, color: Sleeve.inkMute))),
+        if (v.studio.modelOf(song)?.attribution != null) ...[const SizedBox(width: 12), ModelCredit(v.studio.modelOf(song))],
+      ]),
       if (song.style.isNotEmpty) ...[
         const SizedBox(height: 28),
         Etched('Style', size: 12, color: Sleeve.inkMute),
@@ -336,7 +341,7 @@ class _Actions extends StatelessWidget {
             semantic: song.liked ? 'Unlike' : 'Like'),
       act(Glyph.rename, 'Rename', onRename),
       if (song.hasAudio) act(Platform.isAndroid ? Glyph.share : Glyph.share, Platform.isAndroid ? 'Share' : 'Export', () => _export(context, v, song)),
-      if (v.canExtend(song)) act(Glyph.extend, 'Extend', () => openExtend(context, song)),
+      if (v.canExtend(song)) act(Glyph.extend, v.redoes(song) ? 'Redo from' : 'Extend', () => openExtend(context, song)),
       if (song.style.isNotEmpty || song.lyrics.isNotEmpty) act(Glyph.reuse, 'Reuse', () => reuseSong(context, song)),
       if (v.canRerender(song)) act(Glyph.rerender, 'Re-render', () => showRerenderSheet(context, v, song)),
       if (song.resumable) act(Glyph.rerender, 'Resume', () => v.resume(song)),
@@ -390,7 +395,7 @@ Future<void> _export(BuildContext context, LibraryView v, Song song) async {
 }
 
 Future<void> showRerenderSheet(BuildContext context, LibraryView v, Song song) async {
-  final choices = v.studio.model?.limits.steps ?? const [32];
+  final choices = v.studio.modelOf(song)?.limits.steps ?? const [32];
   var steps = song.steps == choices.last ? choices.first : choices.last;
   final seed = TextEditingController(text: '${randomSeed()}');
   // A sketch with a saved mix is refined by default: a quarter of the final steps on top of it.
@@ -427,7 +432,7 @@ Future<void> showRerenderSheet(BuildContext context, LibraryView v, Song song) a
                   Etched('Refine this mix', size: 13, color: refine ? Sleeve.ink : Sleeve.inkSoft, weight: FontWeight.w500),
                   const SizedBox(height: 5),
                   Etched(
-                    '$refineSteps steps · ${formatEstimate(v.queue.estimate(seconds: song.seconds, steps: refineSteps, precision: song.precision, compose: false))} · builds on this mix',
+                    '$refineSteps steps · ${formatEstimate(v.queue.estimate(seconds: song.seconds, steps: refineSteps, precision: song.precision, compose: false, model: v.studio.modelOf(song)))} · builds on this mix',
                     size: 11,
                     color: refine ? Sleeve.inkSoft : Sleeve.inkMute,
                     maxLines: 2,
@@ -440,7 +445,7 @@ Future<void> showRerenderSheet(BuildContext context, LibraryView v, Song song) a
               choices: choices,
               selected: refine ? -1 : steps,
               preset: ctx.read<GenerateForm>().presetOf,
-              estimate: (s) => v.queue.estimate(seconds: song.seconds, steps: s, precision: song.precision, compose: false),
+              estimate: (s) => v.queue.estimate(seconds: song.seconds, steps: s, precision: song.precision, compose: false, model: v.studio.modelOf(song)),
               onSelect: (s) => set(() {
                 steps = s;
                 refine = false;

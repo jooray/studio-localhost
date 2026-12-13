@@ -10,8 +10,10 @@ import 'library/song.dart';
 import 'studio.dart';
 
 /// Headless end-to-end check through the real app path (JobQueue -> engine -> song folder):
-/// `STUDIO_SELFTEST=<report dir>` generates a short song at 8 steps, extends it by 15 s and writes
-/// selftest.json. STUDIO_SELFTEST_QUIT=1 exits afterwards.
+/// `STUDIO_SELFTEST=<report dir>` generates a short song at 8 steps, extends it by 15 s (a model
+/// that redoes instead, ACE Music: redoes it from 10 s before the end) and writes selftest.json.
+/// `STUDIO_SELFTEST_ALSO=<model id>` then records a short song of another model, so the queue has
+/// to switch engines. STUDIO_SELFTEST_QUIT=1 exits afterwards.
 Future<void> runSelfTest(String reportDir, Studio studio, JobQueue q, Library lib) async {
   final report = <String, dynamic>{
     'started': DateTime.now().toIso8601String(),
@@ -49,6 +51,7 @@ Future<void> runSelfTest(String reportDir, Studio studio, JobQueue q, Library li
   try {
     await Future.delayed(const Duration(seconds: 2));
     final precision = studio.engineDescriptor?.precisions.isNotEmpty == true ? '8bit' : null;
+    final redo = studio.model?.features.redoFrom ?? false;
     final g = await wait(
         await q.submit('Selftest song', {
           'kind': 'generate',
@@ -84,13 +87,35 @@ Future<void> runSelfTest(String reportDir, Studio studio, JobQueue q, Library li
             'section_start': (secs - 10).clamp(0, secs),
             'section_end': null,
             'section_seconds': 10,
-            'add_seconds': 15,
+            'add_seconds': redo ? null : 15,
             'crossfade': 2.0,
+            if (redo) 'redo': true,
           },
         }),
         'extend');
     report['extend'] = summary(e);
     report['ok'] = e.status == SongStatus.done;
+    final also = studio.registry.byId(Platform.environment['STUDIO_SELFTEST_ALSO']);
+    if (also != null && report['ok'] == true) {
+      final ctx = studio.context(model: also);
+      final o = await wait(
+          await q.submit('Selftest song (${also.shortName})', {
+            'kind': 'generate',
+            'params': {
+              'style': style,
+              'lyrics': lyrics,
+              'instrumental': false,
+              'mode': 'off',
+              'seed': 2028,
+              'steps': also.limits.steps.first,
+              if (studio.descriptorFor(also)?.precisions.isNotEmpty == true) 'precision': '8bit',
+              'max_seconds': 20,
+            },
+          }, model: ctx.model),
+          'also');
+      report['also'] = summary(o);
+      report['ok'] = o.status == SongStatus.done;
+    }
   } catch (err) {
     report['ok'] = false;
     report['error'] = err.toString();

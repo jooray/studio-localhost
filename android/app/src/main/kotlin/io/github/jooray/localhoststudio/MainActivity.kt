@@ -70,6 +70,8 @@ class MainActivity : FlutterActivity() {
                         "cpu" to CpuInfo.describe(),
                         "bigCores" to CpuInfo.bigCores.size,
                         "memoryBytes" to mem.totalMem,
+                        // The CPU's feature flags (asimddp, i8mm, ...): some model formats need them.
+                        "cpuFeatures" to CpuInfo.features.toList(),
                         "engine" to Yue2Native.systemInfo(),
                     ))
                 }

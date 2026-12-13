@@ -2,8 +2,19 @@ import '../models/registry.dart';
 import 'engine.dart';
 import 'hardware.dart';
 
-/// Every engine adapter the app ships. The YuE2 family runs on mlx-Yue (MLX) and yue2.cpp (ggml).
+/// Every engine adapter the app ships. The YuE2 family runs on mlx-Yue (MLX) and yue2.cpp (ggml);
+/// ACE Music on acemusic (MLX) and, on phones, on its ggml programs.
 const engineCatalog = <EngineDescriptor>[
+  EngineDescriptor(
+    id: 'sidecar-ace-mlx',
+    label: 'acemusic on MLX (Apple Silicon)',
+    runtime: 'acemlx',
+    families: ['ace'],
+    hosts: ['macos-arm64'],
+    precisions: ['4bit', '8bit', 'bf16'],
+    speedHint: 'Measured on an M2 Max: a 40 s song in about 30 s (4-bit), the first one after start about 10 s more.',
+    background: 'Runs in a local Python process (uv venv). Keep the app open while it works.',
+  ),
   EngineDescriptor(
     id: 'sidecar-mlx',
     label: 'MLX (Apple Silicon)',
@@ -25,11 +36,11 @@ const engineCatalog = <EngineDescriptor>[
   ),
   EngineDescriptor(
     id: 'android-native',
-    label: 'yue2.cpp on this device (CPU)',
+    label: 'On this device (CPU)',
     runtime: 'android',
-    families: ['yue2'],
+    families: ['yue2', 'ace'],
     hosts: ['android'],
-    speedHint: 'Phone CPU: several minutes per 10 s of audio at 8 steps.',
+    speedHint: 'Phone CPU. YuE2: several minutes per 10 s of audio at 8 steps. ACE Music: much slower, about 45 minutes for a 20 s song at 8 steps (Pixel 10 Pro Fold), most of it planning and decoding.',
     background: 'Runs in the background with a notification and resumes after interruptions.',
   ),
 ];
@@ -50,7 +61,10 @@ List<EngineDescriptor> enginesFor(Hardware hw) {
 /// Hardware decides: Apple Silicon -> MLX, other desktops -> yue2.cpp, Android -> on-device
 /// yue2.cpp. A valid override from settings wins. With a model, only engines that can run it count.
 EngineDescriptor? selectEngine(Hardware hw, {String override = '', ModelSpec? model}) {
-  final candidates = enginesFor(hw).where((e) => model == null || e.runs(model)).toList();
+  final candidates = enginesFor(hw)
+      .where((e) => model == null ||
+          (e.runs(model) && model.formatFor(e.id)!.fits(memoryBytes: hw.memoryBytes, cpuFeatures: hw.cpuFeatures)))
+      .toList();
   if (candidates.isEmpty) return null;
   for (final e in candidates) {
     if (e.id == override) return e;

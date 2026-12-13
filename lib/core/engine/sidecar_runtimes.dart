@@ -30,6 +30,7 @@ abstract class SidecarRuntime {
 
   static SidecarRuntime of(String runtime, Settings s) => switch (runtime) {
         'mlx' => MlxRuntime(s),
+        'acemlx' => AceMlxRuntime(s),
         _ => Yue2CppRuntime(s),
       };
 
@@ -185,6 +186,60 @@ class Yue2CppRuntime extends SidecarRuntime {
   @override
   Map<String, String> requiredFiles(ModelSpec model, ModelFormat format, ModelVariant variant) {
     final dir = ggufDir(model, format);
+    return {for (final f in variant.files) f.name: p.join(dir, f.name)};
+  }
+}
+
+/// acemusic (ACE-Music/ACE-Music-V1-Flash) in its own uv venv with the mlx extra; the sidecar
+/// runs inside that venv. The weights are plain files (lm/, drafter/, dit/, decoder/) in the app's
+/// model folder; the language model is quantized to the chosen precision when it loads.
+class AceMlxRuntime extends SidecarRuntime {
+  const AceMlxRuntime(super.settings);
+
+  @override
+  String get backend => 'ace';
+
+  /// Settings > env STUDIO_ACE_ENGINE_DIR > the app's own checkout.
+  String get engineDir {
+    final v = settings.runtime('acemlx.dir');
+    if (v.isNotEmpty) return v;
+    final env = Platform.environment['STUDIO_ACE_ENGINE_DIR'];
+    if (env != null && env.isNotEmpty) return env;
+    return AppPaths.instance.runtimeDir('acemusic');
+  }
+
+  @override
+  String get installDir => engineDir;
+
+  @override
+  bool get installed => File(python()).existsSync();
+
+  @override
+  String python() {
+    final o = settings.sidecarPythonOverride;
+    return o.isNotEmpty ? o : AppPaths.venvPython(p.join(engineDir, '.venv'));
+  }
+
+  @override
+  String cwd() => engineDir;
+
+  String modelsDir(ModelSpec model, ModelFormat format) {
+    final v = settings.runtime('acemlx.modelDir');
+    return v.isNotEmpty ? v : AppPaths.instance.modelDir(model.id, format.id);
+  }
+
+  @override
+  Map<String, dynamic> config(ModelSpec model, ModelFormat format, ModelVariant variant) => {
+        'backend': backend,
+        'family': model.family,
+        'models_dir': modelsDir(model, format),
+        'logs_dir': p.join(AppPaths.instance.dataDir, 'logs', 'acemusic'),
+        ...tools,
+      };
+
+  @override
+  Map<String, String> requiredFiles(ModelSpec model, ModelFormat format, ModelVariant variant) {
+    final dir = modelsDir(model, format);
     return {for (final f in variant.files) f.name: p.join(dir, f.name)};
   }
 }

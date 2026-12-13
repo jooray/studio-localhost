@@ -2,7 +2,7 @@ name: studio_localhost
 description: "Localhost Recording Studio: local music generation on your own hardware."
 publish_to: 'none'
 # One version for every platform (Android versionName/versionCode, macOS, Linux).
-version: 0.5.2+16
+version: 0.6.0+17
 
 environment:
   sdk: ^3.13.4
@@ -32,10 +32,12 @@ flutter:
     - assets/brand/icon-master-1024.png
     - assets/brand/icon-macos-1024.png
     - assets/models/registry.json
+    - assets/licenses/
     - sidecar/pyproject.toml
     - sidecar/uv.lock
     - sidecar/studio_engine/
     - sidecar/studio_engine/yue2/
+    - sidecar/studio_engine/ace/
   fonts:
     - family: Geist
       fonts:

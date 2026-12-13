@@ -113,7 +113,11 @@ class SnapshotScreen extends StatelessWidget {
         valueListenable: Snapshot.current,
         builder: (context, shot, _) {
           final lib = context.read<Library>();
-          String idOf(int n) => lib.byNumber(n)?.id ?? (lib.songs.isEmpty ? '' : lib.songs.first.id);
+          // STUDIO_SNAPSHOT_SONG=<number> pictures that song instead.
+          String idOf(int n) {
+            n = int.tryParse(Platform.environment['STUDIO_SNAPSHOT_SONG'] ?? '') ?? n;
+            return lib.byNumber(n)?.id ?? (lib.songs.isEmpty ? '' : lib.songs.first.id);
+          }
           return switch (shot?.screen) {
             'catalogue' => const CatalogueScreen(),
             'sheet' || 'coversheet' => _SheetOpener(key: ValueKey(shot!.file)),

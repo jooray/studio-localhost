@@ -27,6 +27,16 @@ object CpuInfo {
         }
     }
 
+    /** The "Features" flags of /proc/cpuinfo (asimddp = dotprod, i8mm, ...), as every core lists them. */
+    val features: Set<String> by lazy {
+        runCatching {
+            File("/proc/cpuinfo").readLines()
+                .filter { it.startsWith("Features") }
+                .map { it.substringAfter(':').trim().split(Regex("\\s+")).toSet() }
+                .reduceOrNull { a, b -> a intersect b }
+        }.getOrNull() ?: emptySet()
+    }
+
     fun describe(): String = cores.groupBy { it.maxKhz }.entries.sortedBy { it.key }
         .joinToString(", ") { (khz, cs) -> "${cs.size}× ${"%.2f".format(khz / 1e6)} GHz" }
 }

@@ -15,6 +15,7 @@ import '../frame.dart';
 import '../support_ask.dart';
 import '../routes.dart';
 import '../theme.dart';
+import '../widgets/model_credit.dart';
 import '../widgets/sleeve.dart';
 import 'studio_screen.dart' show shortError;
 
@@ -51,7 +52,7 @@ class SettingsScreen extends StatelessWidget {
         return ListView(padding: EdgeInsets.only(bottom: 32 + MediaQuery.paddingOf(context).bottom), children: [
           group('Model and engine', [
             DataList([
-              ('Model', studio.model == null ? '–' : '${studio.model!.name} · ${studio.model!.licence.spdx}'),
+              ('Model', studio.model == null ? '–' : '${studio.model!.name} · ${studio.model!.licence.label}'),
               ('Weights', studio.variant?.name ?? '–'),
               ('Engine', studio.engineDescriptor?.label ?? '–'),
               ('Status', e?.statusText ?? 'not set up'),
@@ -177,6 +178,16 @@ class SettingsScreen extends StatelessWidget {
                 cell('Support the project', () => context.read<StudioSupport>().openFromMenu()),
               ]),
             ),
+            // Credits the models' licences ask for (ACE Music: on the about page too).
+            for (final m in studio.registry.models.where((m) => m.attribution != null)) ...[
+              const SizedBox(height: 12),
+              Row(children: [
+                Text('${m.name} by', style: SleeveType.value(u, size: 12, color: Sleeve.inkMute)),
+                const SizedBox(width: 8),
+                ModelCredit(m),
+              ]),
+              Text(m.licence.name, style: SleeveType.value(u, size: 12, color: Sleeve.inkMute)),
+            ],
           ]),
         ]);
       }),

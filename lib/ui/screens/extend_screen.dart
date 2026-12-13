@@ -42,7 +42,7 @@ class _ExtendScreenState extends State<ExtendScreen> {
     final src = f.source;
     final n = src == null ? null : f.library.number(src);
     return SleevePage(
-      title: 'Extend ${Catalogue.format(n)}',
+      title: '${f.redo ? 'Redo' : 'Extend'} ${Catalogue.format(n)}',
       child: src == null || src.id != widget.sourceId
           ? const SizedBox.shrink()
           : LayoutBuilder(builder: (context, c) {
@@ -82,7 +82,9 @@ class _SectionPlot extends StatelessWidget {
       envelope: context.watch<Envelopes>().of(s),
       seed: s.codeSeed,
       section: (f.sectionStart / d, f.sectionEnd / d),
-      semanticLabel: 'Section from ${formatDuration(f.sectionStart)} to ${formatDuration(f.sectionEnd)}',
+      semanticLabel: f.redo
+          ? 'Redo from ${formatDuration(f.sectionStart)} to the end'
+          : 'Section from ${formatDuration(f.sectionStart)} to ${formatDuration(f.sectionEnd)}',
     );
   }
 }
@@ -96,16 +98,18 @@ class _ExtendForm extends StatelessWidget {
     final s = f.source!;
     final u = SleeveScale.of(context);
     final env = context.watch<Envelopes>().of(s);
-    final canExternal = f.studio.engine?.canTokenizeAudio ?? false;
-    final remaining = (f.studio.model?.limits.maxSeconds ?? 360) - f.sectionStart - f.sectionLength;
+    final redo = f.redo;
+    final canExternal = !redo && (f.studio.engine?.canTokenizeAudio ?? false);
+    final remaining = (f.model?.limits.maxSeconds ?? 360) - f.sectionStart - f.sectionLength;
     final adds = [15.0, 30.0, 60.0, 120.0].where((a) => a <= remaining).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      Etched('Continue from', size: 12, color: Sleeve.inkMute),
+      Etched(redo ? 'Redo from' : 'Continue from', size: 12, color: Sleeve.inkMute),
       const SizedBox(height: 10),
       _Timeline(f, rms: env?.resample(160).rms),
       const SizedBox(height: 6),
       Row(children: [
-        Text('${formatDuration(f.sectionStart)} – ${formatDuration(f.sectionEnd)}', style: SleeveType.value(u, size: 14)),
+        Text(redo ? '${formatDuration(f.sectionStart)} – end' : '${formatDuration(f.sectionStart)} – ${formatDuration(f.sectionEnd)}',
+            style: SleeveType.value(u, size: 14)),
         const Spacer(),
         for (final secs in const [10.0, 30.0, 60.0])
           Padding(
@@ -117,7 +121,7 @@ class _ExtendForm extends StatelessWidget {
                 frame: (f.sectionLength - math.min(secs, s.seconds)).abs() < 0.5 && (f.sectionEnd - s.seconds).abs() < 0.1,
                 selected: true,
                 onTap: () => f.lastSeconds(secs),
-                semanticLabel: 'Last ${secs.round()} seconds',
+                semanticLabel: redo ? 'Redo the last ${secs.round()} seconds' : 'Last ${secs.round()} seconds',
                 child: Text('${secs.round()}S', style: SleeveType.etched(u, size: 12, color: Sleeve.ink)),
               ),
             ),
@@ -125,16 +129,17 @@ class _ExtendForm extends StatelessWidget {
       ]),
       const SizedBox(height: 10),
       const Rule(color: Sleeve.ruleFaint),
-      ChoiceRow<double>(
-        label: 'Add',
-        values: [...adds, -1],
-        selected: f.natural ? -1 : f.add,
-        text: (v) => v < 0 ? 'to end' : '+${v.round()}s',
-        onSelect: (v) => f.update(() {
-          f.natural = v < 0;
-          if (v > 0) f.add = v;
-        }),
-      ),
+      if (!redo)
+        ChoiceRow<double>(
+          label: 'Add',
+          values: [...adds, -1],
+          selected: f.natural ? -1 : f.add,
+          text: (v) => v < 0 ? 'to end' : '+${v.round()}s',
+          onSelect: (v) => f.update(() {
+            f.natural = v < 0;
+            if (v > 0) f.add = v;
+          }),
+        ),
       if (f.stepChoices.length > 1)
         ChoiceRow<int>(label: 'Steps', values: f.stepChoices, selected: f.steps, text: (v) => '$v', onSelect: (v) => f.update(() => f.steps = v)),
       if (f.precisions.isNotEmpty)
@@ -145,20 +150,29 @@ class _ExtendForm extends StatelessWidget {
           text: (v) => v,
           onSelect: (v) => f.update(() => f.precision = v),
         ),
-      const SizedBox(height: 18),
-      Etched('Style', size: 12, color: Sleeve.inkMute),
-      const SizedBox(height: 8),
-      SleeveField(controller: f.style, style: SleeveType.body(u).copyWith(fontSize: 18, height: 1.3), maxLines: 3, minLines: 1, semanticLabel: 'Style'),
-      const SizedBox(height: 14),
-      const Rule(color: Sleeve.ruleFaint),
-      const SizedBox(height: 14),
-      Etched('Lyrics to continue with', size: 12, color: Sleeve.inkMute),
-      const SizedBox(height: 8),
-      SizedBox(
-        height: 200,
-        child: SleeveField(controller: f.lyrics, style: SleeveType.body(u).copyWith(fontSize: 18, height: 1.3), expands: true, semanticLabel: 'Lyrics'),
-      ),
-      const SizedBox(height: 14),
+      if (redo) ...[
+        const SizedBox(height: 14),
+        Text(
+            'The song up to the cut stays as it is. From there it is played again with a new seed, to the end of its '
+            'plan: the same style, words and score.',
+            style: SleeveType.body(u, color: Sleeve.inkSoft).copyWith(fontSize: 14, height: 1.4)),
+        const SizedBox(height: 14),
+      ] else ...[
+        const SizedBox(height: 18),
+        Etched('Style', size: 12, color: Sleeve.inkMute),
+        const SizedBox(height: 8),
+        SleeveField(controller: f.style, style: SleeveType.body(u).copyWith(fontSize: 18, height: 1.3), maxLines: 3, minLines: 1, semanticLabel: 'Style'),
+        const SizedBox(height: 14),
+        const Rule(color: Sleeve.ruleFaint),
+        const SizedBox(height: 14),
+        Etched('Lyrics to continue with', size: 12, color: Sleeve.inkMute),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 200,
+          child: SleeveField(controller: f.lyrics, style: SleeveType.body(u).copyWith(fontSize: 18, height: 1.3), expands: true, semanticLabel: 'Lyrics'),
+        ),
+        const SizedBox(height: 14),
+      ],
       const Rule(),
       const SizedBox(height: 16),
       Row(children: [
@@ -166,7 +180,7 @@ class _ExtendForm extends StatelessWidget {
         const SizedBox(width: 10),
         const GlyphIcon(Glyph.back, size: 18, color: Sleeve.inkMute),
         const SizedBox(width: 10),
-        Text(f.natural ? 'until it ends' : formatDuration(f.finalLength),
+        Text(redo ? 'new from ${formatDuration(f.sectionStart)}' : (f.natural ? 'until it ends' : formatDuration(f.finalLength)),
             style: SleeveType.status(u).copyWith(fontSize: 20)),
       ]),
       const SizedBox(height: 14),
@@ -178,7 +192,7 @@ class _ExtendForm extends StatelessWidget {
             try {
               await f.submit();
               if (context.mounted) {
-                showLine(context, 'Extension queued');
+                showLine(context, redo ? 'Redo queued' : 'Extension queued');
                 Navigator.of(context).maybePop();
               }
             } catch (e) {
@@ -187,8 +201,8 @@ class _ExtendForm extends StatelessWidget {
           },
           alignment: Alignment.centerLeft,
           padding: const EdgeInsets.only(left: 18),
-          semanticLabel: 'Extend',
-          child: Text('EXTEND → ${Catalogue.format(f.library.catalogue.next)}',
+          semanticLabel: redo ? 'Redo' : 'Extend',
+          child: Text('${redo ? 'REDO' : 'EXTEND'} → ${Catalogue.format(f.library.catalogue.next)}',
               style: SleeveType.etched(u, size: 15, color: Sleeve.ink, weight: FontWeight.w500)),
         ),
       ),
@@ -238,7 +252,8 @@ class _TimelineState extends State<_Timeline> {
         onHorizontalDragStart: (d) {
           final x = d.localPosition.dx;
           final xs = f.sectionStart / total * w, xe = f.sectionEnd / total * w;
-          _drag = (x - xs).abs() < 24 ? 1 : ((x - xe).abs() < 24 ? 2 : (x > xs && x < xe ? 3 : 1));
+          // A redo has one handle, the cut; the end is the song's end.
+          _drag = f.redo ? 1 : ((x - xs).abs() < 24 ? 1 : ((x - xe).abs() < 24 ? 2 : (x > xs && x < xe ? 3 : 1)));
         },
         onHorizontalDragUpdate: (d) {
           final t = toS(d.localPosition.dx);
@@ -254,7 +269,7 @@ class _TimelineState extends State<_Timeline> {
           }
         },
         child: Semantics(
-          label: 'Section to continue from',
+          label: f.redo ? 'Where to redo from' : 'Section to continue from',
           child: SizedBox(
             height: 64,
             child: CustomPaint(painter: _TimelinePainter(widget.rms, f.sectionStart / total, f.sectionEnd / total)),

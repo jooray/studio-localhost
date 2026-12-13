@@ -42,6 +42,9 @@ class EngineDescriptor {
   final String background;
 
   bool runs(ModelSpec m) => families.contains(m.family) && m.formatFor(id) != null;
+
+  /// Runs on a GPU (MLX): seconds per song, not minutes or hours.
+  bool get fast => runtime == 'mlx' || runtime == 'acemlx';
 }
 
 /// Everything an engine needs to run one job.

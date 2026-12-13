@@ -28,7 +28,7 @@ class GenerateForm extends ChangeNotifier {
     // Decided once the engine is known (it may not be yet at the very first start).
     final engine = studio.engineDescriptor;
     if (!studio.settings.presetsIntroduced && engine != null && stepChoices.isNotEmpty) {
-      if (engine.runtime != 'mlx') steps = stepChoices.first;
+      if (!engine.fast) steps = stepChoices.first;
       studio.settings.presetsIntroduced = true;
     }
     limitLength = f['limitLength'] as bool? ?? true;
@@ -36,10 +36,46 @@ class GenerateForm extends ChangeNotifier {
     seed.text = '${f['seed'] ?? randomSeed()}';
     abc.text = f['abc'] as String? ?? '';
     showAbc = abc.text.isNotEmpty;
+    bpm.text = f['bpm'] as String? ?? '';
+    key.text = f['keyscale'] as String? ?? '';
     _baseline();
     for (final c in [style, lyrics]) {
       c.addListener(_edited);
     }
+    _modelId = studio.model?.id;
+    _choices = stepChoices;
+    _fitModel();
+    studio.addListener(_studioChanged);
+  }
+
+  String? _modelId;
+  List<int> _choices = const [];
+
+  void _studioChanged() {
+    if (studio.model?.id == _modelId) return;
+    // The preset under the previous model's choices (its sketch becomes this one's sketch).
+    final i = _choices.indexOf(steps);
+    final before = _choices.length < 2 || i < 0 ? null : (i == 0 ? 'sketch' : (i == _choices.length - 1 ? 'final' : 'standard'));
+    _modelId = studio.model?.id;
+    _choices = stepChoices;
+    _fitModel(preset: before);
+    notifyListeners();
+  }
+
+  /// Keep the settings inside what the current model can do: the same quality preset (a sketch
+  /// stays a sketch), a length it can record, a plan mode it knows.
+  void _fitModel({String? preset}) {
+    final c = stepChoices;
+    if (c.isNotEmpty && !c.contains(steps)) {
+      steps = switch (preset) {
+        'sketch' => c.first,
+        'final' => c.last,
+        'standard' => c[c.length ~/ 2],
+        _ => studio.model?.limits.defaultSteps ?? c.last,
+      };
+      if (!c.contains(steps)) steps = c.last;
+    }
+    if (maxSeconds > maxLength) maxSeconds = maxLength;
   }
 
   /// "From LRS-010": the song this draft was reused from, until the user records or edits.
@@ -98,6 +134,8 @@ class GenerateForm extends ChangeNotifier {
     // A score only travels when the user wrote it (it is in the request, not planned by the model).
     final userAbc = params['abc'];
     abc.text = userAbc is String ? userAbc : '';
+    bpm.text = params['bpm'] is num ? '${(params['bpm'] as num).round()}' : '';
+    key.text = params['keyscale'] as String? ?? '';
     showAbc = abc.text.trim().isNotEmpty;
     final m = s.modelId;
     if (m != null && studio.registry.byId(m) != null && studio.model?.id != m) studio.selectModel(m);
@@ -137,6 +175,16 @@ class GenerateForm extends ChangeNotifier {
   final style = TextEditingController();
   final lyrics = LyricController();
   final abc = TextEditingController();
+
+  /// A tempo and key for the plan (empty: the model chooses), for models with plan controls.
+  final bpm = TextEditingController();
+  final key = TextEditingController();
+
+  /// The tempo, when it is one the model takes (20 to 300 BPM).
+  int? get bpmValue {
+    final v = int.tryParse(bpm.text.trim());
+    return v != null && v >= 20 && v <= 300 ? v : null;
+  }
   final seed = TextEditingController();
   bool instrumental = false;
   String mode = 'full';
@@ -203,8 +251,10 @@ class GenerateForm extends ChangeNotifier {
       ) *
       variants;
 
-  /// The etched summary of the recording settings: quality, then length and time.
+  /// The etched summary of the recording settings: quality, then length and time. With more
+  /// than one model on this device, the model leads.
   String get summary => [
+        if (studio.runnableModels.length > 1 && studio.model != null) studio.model!.shortName.toUpperCase(),
         if (covering) 'COVER',
         if (covering && coverStyle != 1.0) 'STYLE ${coverStyle.toStringAsFixed(1)}',
         presetOf(steps)?.toUpperCase() ?? '$steps STEPS',
@@ -237,6 +287,8 @@ class GenerateForm extends ChangeNotifier {
       'maxSeconds': maxSeconds,
       'seed': s0,
       'abc': abc.text,
+      'bpm': bpm.text,
+      'keyscale': key.text,
     };
     final features = studio.model!.features;
     final n = variants;
@@ -289,6 +341,8 @@ class GenerateForm extends ChangeNotifier {
           if (precisions.isNotEmpty) 'precision': precisions.contains(precision) ? precision : precisions.first,
           'max_seconds': limitLength ? maxSeconds.round() : maxLength.round(),
           if (features.abcScore && showAbc && abc.text.trim().isNotEmpty && effectiveMode != 'off') 'abc': abc.text,
+          if (features.planControls && bpmValue != null) 'bpm': bpmValue,
+          if (features.planControls && key.text.trim().isNotEmpty) 'keyscale': key.text.trim(),
         },
       });
     }
@@ -306,7 +360,8 @@ class GenerateForm extends ChangeNotifier {
 
   @override
   void dispose() {
-    for (final c in [title, style, lyrics, abc, seed]) {
+    studio.removeListener(_studioChanged);
+    for (final c in [title, style, lyrics, abc, seed, bpm, key]) {
       c.dispose();
     }
     super.dispose();

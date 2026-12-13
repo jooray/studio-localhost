@@ -12,6 +12,7 @@ import 'core/jobs/job_queue.dart';
 import 'core/library/envelopes.dart';
 import 'core/library/library.dart';
 import 'core/models/registry.dart';
+import 'core/native_licences.dart';
 import 'core/paths.dart';
 import 'core/playback/playback.dart';
 import 'core/player.dart';
@@ -32,6 +33,7 @@ import 'ui/ui_test.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerNativeLicences();
   PlaybackBackend.ensureInitialized();
   final env = Platform.environment;
   final paths = await AppPaths.init();

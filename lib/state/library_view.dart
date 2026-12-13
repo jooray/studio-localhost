@@ -42,14 +42,21 @@ class LibraryView extends ChangeNotifier {
               .contains(filter.toLowerCase()))
       .toList();
 
-  bool canExtend(Song s) => (studio.model?.features.extend ?? false) && s.status == SongStatus.done && s.hasTokens && s.hasAudio;
-  bool canRerender(Song s) => (studio.model?.features.rerender ?? false) && s.status == SongStatus.done && s.hasTokens;
+  // What a song can do follows the model it was recorded with, not the one chosen for new songs.
+  bool _runs(Song s) => studio.modelOf(s) != null && studio.descriptorFor(studio.modelOf(s)!) != null;
+  bool canExtend(Song s) =>
+      _runs(s) && (studio.modelOf(s)!.features.extend || studio.modelOf(s)!.features.redoFrom) &&
+      s.status == SongStatus.done && s.hasTokens && s.hasAudio;
+
+  /// The song's model redoes from a point instead of extending (ACE Music).
+  bool redoes(Song s) => studio.modelOf(s)?.features.redoFrom ?? false;
+  bool canRerender(Song s) => _runs(s) && studio.modelOf(s)!.features.rerender && s.status == SongStatus.done && s.hasTokens;
 
   /// One quiet line: the model and its licence.
   String modelLine(Song s) {
     final m = studio.registry.byId(s.modelId);
     final name = m?.name ?? s.modelId ?? 'unknown model';
-    final lic = s.licenceId ?? m?.licence.spdx;
+    final lic = (m != null && (s.licenceId == null || s.licenceId == m.licence.spdx)) ? m.licence.label : s.licenceId;
     return lic == null ? name : '$name · $lic';
   }
 
@@ -65,11 +72,12 @@ class LibraryView extends ChangeNotifier {
           'source_dir': s.dir,
           'params': {...s.params, 'steps': steps, 'refine': true, 'refine_t': refineT},
         },
+        model: studio.modelOf(s),
       );
 
   static const refineT = 0.25;
 
-  bool canRefine(Song s) => canRerender(s) && s.hasLatents && (s.steps ?? 32) < (studio.model?.limits.steps.last ?? 32);
+  bool canRefine(Song s) => canRerender(s) && s.hasLatents && (s.steps ?? 32) < (studio.modelOf(s)?.limits.steps.last ?? 32);
 
   Future<void> rerender(Song s, {required int steps, required int seed}) => queue.submit(
         '${library.titleOf(s).replaceAll(RegExp(r' \((extended|re-render)\)$'), '')} (re-render)',
@@ -85,6 +93,7 @@ class LibraryView extends ChangeNotifier {
             'refine': false,
           },
         },
+        model: studio.modelOf(s),
       );
 
   Future<void> delete(Song s) async {

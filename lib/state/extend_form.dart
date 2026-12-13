@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import '../core/jobs/job_queue.dart';
 import '../core/library/library.dart';
 import '../core/library/song.dart';
+import '../core/models/registry.dart';
 import '../core/studio.dart';
 import 'lyric_controller.dart';
 import 'seeds.dart';
@@ -38,9 +39,15 @@ class ExtendForm extends ChangeNotifier {
 
   List<Song> get candidates => library.songs.where((s) => s.status == SongStatus.done && s.hasTokens && s.hasAudio).toList();
   Song? get source => library.byId(sourceId);
-  List<String> get modes => studio.model?.features.planningModes ?? const [];
-  List<int> get stepChoices => studio.model?.limits.steps ?? const [32];
-  List<String> get precisions => studio.engineDescriptor?.precisions ?? const [];
+  // The source song's model decides the choices (it runs the extension).
+  ModelSpec? get model => source == null ? studio.model : studio.modelOf(source!);
+  List<String> get modes => model?.features.planningModes ?? const [];
+  List<int> get stepChoices => model?.limits.steps ?? const [32];
+  List<String> get precisions => (model == null ? null : studio.descriptorFor(model!))?.precisions ?? const [];
+
+  /// The model redoes the song from a point to its planned end (ACE Music) instead of extending:
+  /// one cut, no added length, the song's own words and plan.
+  bool get redo => model?.features.redoFrom ?? false;
   double get sectionLength => sectionEnd - sectionStart;
   double get finalLength => source == null ? 0 : sectionStart + sectionLength + (natural ? 0 : add);
 
@@ -49,6 +56,11 @@ class ExtendForm extends ChangeNotifier {
     sourceId = s.id;
     sectionStart = math.max(0, dur - 30);
     sectionEnd = dur;
+    if (redo) {
+      // A redo keeps the start: by default the second half, at most the last 30 s, is new.
+      natural = true;
+      sectionStart = math.max(0, dur - math.min(30, dur / 2));
+    }
     style.text = s.style;
     lyrics.text = s.lyrics;
     mode = modes.contains(s.mode) ? s.mode : (modes.isEmpty ? '' : modes.last);
@@ -69,6 +81,7 @@ class ExtendForm extends ChangeNotifier {
   }
 
   void setSection(double a, double b) => update(() {
+        if (redo) b = source?.seconds ?? b; // a redo always runs to the end
         if (b - a >= 1) {
           sectionStart = a;
           sectionEnd = b;
@@ -84,8 +97,9 @@ class ExtendForm extends ChangeNotifier {
   Future<String> submit() async {
     final s = source!;
     final sd = int.tryParse(seed.text) ?? randomSeed();
-    final atEnd = (sectionEnd - s.seconds).abs() < 0.05;
-    await queue.submit('${library.titleOf(s).replaceAll(RegExp(r' \((extended|re-render)\)$'), '')} (extended)', {
+    final atEnd = redo || (sectionEnd - s.seconds).abs() < 0.05;
+    final base = library.titleOf(s).replaceAll(RegExp(r' \((extended|re-render|redone)\)$'), '');
+    await queue.submit(redo ? '$base (redone)' : '$base (extended)', {
       'kind': 'extend',
       'title_user': library.hasUserTitle(s),
       'parent': s.id,
@@ -103,12 +117,13 @@ class ExtendForm extends ChangeNotifier {
         'section_start': double.parse(sectionStart.toStringAsFixed(2)),
         'section_end': atEnd ? null : double.parse(sectionEnd.toStringAsFixed(2)),
         'section_seconds': double.parse(sectionLength.toStringAsFixed(2)),
-        'add_seconds': natural ? null : add.round(),
+        'add_seconds': natural || redo ? null : add.round(),
         'crossfade': crossfade,
+        if (redo) 'redo': true,
       },
-    });
+    }, model: model);
     update(() => seed.text = '${sd + 1}');
-    return 'Extension queued';
+    return redo ? 'Redo queued' : 'Extension queued';
   }
 
   /// Desktop engines that can tokenize audio: continue an outside recording (its last 30 s).

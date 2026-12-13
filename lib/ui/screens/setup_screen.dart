@@ -10,6 +10,7 @@ import '../../core/setup/model_setup.dart';
 import '../../core/studio.dart';
 import '../../state/nav.dart';
 import '../theme.dart';
+import '../widgets/model_credit.dart';
 import '../widgets/sleeve.dart';
 import 'studio_screen.dart' show shortError;
 
@@ -84,17 +85,22 @@ class _SetupScreenState extends State<SetupScreen> {
       final primaryEnabled = accepted && !setup.running;
       body = [
         section('Model', [
-          if (studio.registry.models.length > 1)
+          if (studio.runnableModels.length > 1)
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final x in studio.registry.models)
+                for (final x in studio.runnableModels)
                   Cell(
                     shrink: true,
                     selected: x.id == m.id,
                     frame: true,
-                    onTap: setup.running ? null : () => studio.selectModel(x.id),
+                    onTap: setup.running
+                        ? null
+                        : () async {
+                            await studio.selectModel(x.id);
+                            await setup.refresh();
+                          },
                     padding: const EdgeInsets.symmetric(horizontal: 14),
                     child: Text(x.name, style: valueStyle),
                   ),
@@ -104,6 +110,7 @@ class _SetupScreenState extends State<SetupScreen> {
             Text(m.name, style: titleStyle),
           const SizedBox(height: 6),
           Text('${m.summary}${m.by.isNotEmpty ? ' By ${m.by}.' : ''}', style: noteStyle),
+          if (m.attribution != null) Align(alignment: Alignment.centerLeft, child: ModelCredit(m, size: 13)),
         ]),
         const Rule(color: Sleeve.ruleFaint),
         section('Licence', [

@@ -1,3 +1,6 @@
 [submodule "android/app/src/main/cpp/yue2.cpp"]
 	path = android/app/src/main/cpp/yue2.cpp
 	url = https://github.com/ServeurpersoCom/yue2.cpp
+[submodule "android/app/src/main/cpp/acemusic"]
+	path = android/app/src/main/cpp/acemusic
+	url = https://github.com/ACE-Music/ACE-Music-V1-Flash.git

@@ -15,6 +15,8 @@ import io.github.jooray.localhoststudio.Events
 import io.github.jooray.localhoststudio.MainActivity
 import io.github.jooray.localhoststudio.R
 import io.github.jooray.localhoststudio.StudioApp
+import io.github.jooray.localhoststudio.ace.AceAndroid
+import io.github.jooray.localhoststudio.ace.AceJob
 import io.github.jooray.localhoststudio.yue2.CpuInfo
 import io.github.jooray.localhoststudio.yue2.ProgressListener
 import io.github.jooray.localhoststudio.yue2.Yue2Job
@@ -42,7 +44,7 @@ class GenerationService : Service() {
         if (intent?.action == ACTION_CANCEL) {
             if (current != null) {
                 cancelRequested = true
-                Yue2Native.cancel()
+                cancelEngine()
             }
             return START_STICKY
         }
@@ -100,64 +102,84 @@ class GenerationService : Service() {
 
         var result = Yue2Native.RESULT_ERROR
         var error: String? = null
-        val job = Yue2Job(dir, song)
-        var stage = -1
+        var stage: String? = null
         var stageStarted = started
         fun closeStage(now: Long) {
-            if (stage >= 0) {
-                val k = Yue2Native.stageKey(stage)
-                stageSeconds[k] = (stageSeconds[k] ?: 0.0) + (now - stageStarted) / 1000.0
+            stage?.let { k -> stageSeconds[k] = (stageSeconds[k] ?: 0.0) + (now - stageStarted) / 1000.0 }
+        }
+        var lastEvent = 0L
+        var lastNotif = 0L
+        val isAce = song.optJSONObject("model")?.optString("id") == AceJob.MODEL_ID
+        // Progress in the app's stage keys, from either engine.
+        fun report(key: String, label: String, cur: Int, total: Int, unit: String) {
+            val now = SystemClock.elapsedRealtime()
+            val changed = key != stage
+            if (changed) {
+                closeStage(now)
+                stage = key
+                stageStarted = now
+            }
+            if (changed || now - lastEvent > 250) {
+                lastEvent = now
+                Events.send(mapOf(
+                    "type" to "progress", "id" to id, "stage" to key,
+                    "label" to label, "done" to cur, "total" to total,
+                    "unit" to unit, "elapsed" to previousTotal + (now - started) / 1000.0,
+                ))
+            }
+            if (changed || now - lastNotif > 2000) {
+                lastNotif = now
+                val pct = if (total > 0) (cur * 100L / total).toInt() else 0
+                // ACE stages without a count (planning, loading) show an indeterminate bar.
+                val indeterminate = isAce && total <= 0
+                val text = if (indeterminate) title else "$title · $cur / $total"
+                getSystemService(NotificationManager::class.java)
+                    .notify(NOTIF_ID, notification(label, pct, if (indeterminate) 0 else 100, text))
             }
         }
+        var aceJob: AceJob? = null
+        var yueJob: Yue2Job? = null
         try {
-            if (!job.backbone.exists() || !job.vae.exists()) {
-                error = "Model files are missing. Open Settings > Model setup."
-            } else if (job.needsTranscription && (job.transcriber?.exists() != true || job.coverSource?.exists() != true)) {
-                error = if (job.coverSource?.exists() != true) "The recording to cover is missing."
-                else "Covers need the transcriber. Download it from the Cover row in the recording settings."
+            if (isAce) {
+                val job = AceJob(dir, song, AceAndroid.environment(this))
+                aceJob = job
+                currentAce = job
+                if (cancelRequested) job.cancel()
+                result = when (job.run { key, label, cur, total, unit -> report(key, label, cur, total, unit) }) {
+                    AceJob.Outcome.DONE -> Yue2Native.RESULT_OK
+                    AceJob.Outcome.CANCELLED -> Yue2Native.RESULT_CANCELLED
+                }
             } else {
-                val cores = CpuInfo.bigCores.toIntArray()
-                var lastEvent = 0L
-                var lastNotif = 0L
-                val listener = object : ProgressListener {
-                    override fun onProgress(st: Int, cur: Int, total: Int) {
-                        val now = SystemClock.elapsedRealtime()
-                        val changed = st != stage
-                        if (changed) {
-                            closeStage(now)
-                            stage = st
-                            stageStarted = now
-                        }
-                        if (changed || now - lastEvent > 250) {
-                            lastEvent = now
-                            Events.send(mapOf(
-                                "type" to "progress", "id" to id, "stage" to Yue2Native.stageKey(st),
-                                "label" to Yue2Native.stageLabel(st), "done" to cur, "total" to total,
-                                "unit" to Yue2Native.unit(st), "elapsed" to previousTotal + (now - started) / 1000.0,
-                            ))
-                        }
-                        if (changed || now - lastNotif > 2000) {
-                            lastNotif = now
-                            val pct = if (total > 0) (cur * 100L / total).toInt() else 0
-                            getSystemService(NotificationManager::class.java)
-                                .notify(NOTIF_ID, notification(Yue2Native.stageLabel(st), pct, 100, "$title · $cur / $total"))
-                        }
+                val job = Yue2Job(dir, song)
+                yueJob = job
+                if (!job.backbone.exists() || !job.vae.exists()) {
+                    error = "Model files are missing. Open Settings > Model setup."
+                } else if (job.needsTranscription && (job.transcriber?.exists() != true || job.coverSource?.exists() != true)) {
+                    error = if (job.coverSource?.exists() != true) "The recording to cover is missing."
+                    else "Covers need the transcriber. Download it from the Cover row in the recording settings."
+                } else {
+                    val cores = CpuInfo.bigCores.toIntArray()
+                    val listener = object : ProgressListener {
+                        override fun onProgress(st: Int, cur: Int, total: Int) =
+                            report(Yue2Native.stageKey(st), Yue2Native.stageLabel(st), cur, total, Yue2Native.unit(st))
                     }
-                }
-                if (job.needsTranscription) {
-                    result = Yue2Native.transcribe(
-                        job.work.absolutePath, job.transcriber!!.absolutePath, job.coverSource!!.absolutePath,
-                        job.coverMelodyOnly, cores.size, cores, listener,
+                    if (job.needsTranscription) {
+                        result = Yue2Native.transcribe(
+                            job.work.absolutePath, job.transcriber!!.absolutePath, job.coverSource!!.absolutePath,
+                            job.coverMelodyOnly, cores.size, cores, listener,
+                        )
+                        if (result == Yue2Native.RESULT_OK) job.rememberCoverScore()
+                    }
+                    if (!job.needsTranscription) result = Yue2Native.generate(
+                        job.work.absolutePath, job.backbone.absolutePath, job.vae.absolutePath, job.prepare(),
+                        cores.size, cores, job.maxSeq(), job.parentAudio, job.spliceAt, job.crossfade, listener,
                     )
-                    if (result == Yue2Native.RESULT_OK) job.rememberCoverScore()
                 }
-                if (!job.needsTranscription) result = Yue2Native.generate(
-                    job.work.absolutePath, job.backbone.absolutePath, job.vae.absolutePath, job.prepare(),
-                    cores.size, cores, job.maxSeq(), job.parentAudio, job.spliceAt, job.crossfade, listener,
-                )
             }
         } catch (t: Throwable) {
             error = t.message ?: t.toString()
+        } finally {
+            currentAce = null
         }
         val now = SystemClock.elapsedRealtime()
         closeStage(now)
@@ -168,7 +190,8 @@ class GenerationService : Service() {
         }
         if (status == "failed" && error == null) {
             error = if (result == Yue2Native.RESULT_BUSY) "The engine is already running another song."
-            else File(job.work, "engine.log").takeIf { it.exists() }?.readLines()
+            else if (isAce) "Engine error, see work/ace/lm.log and work/ace/audio.log"
+            else File(yueJob!!.work, "engine.log").takeIf { it.exists() }?.readLines()
                 ?.lastOrNull { "FATAL" in it || "error" in it.lowercase() } ?: "Engine error, see work/engine.log"
         }
         SongStore.update(dir) { o ->
@@ -177,7 +200,7 @@ class GenerationService : Service() {
             o.remove("resume")
             o.put("finished_at", OffsetDateTime.now().toString())
             if (status == "done") {
-                runCatching { job.finish(o) }.onFailure { e ->
+                runCatching { aceJob?.finish(o) ?: yueJob!!.finish(o) }.onFailure { e ->
                     o.put("status", "failed"); o.put("error", "Could not save the result: ${e.message}")
                 }
             }
@@ -247,6 +270,13 @@ class GenerationService : Service() {
         @Volatile var current: String? = null
         @Volatile var alive = false
         @Volatile var cancelRequested = false
+        /** The running ACE Music job, if the current song is one (it cancels itself). */
+        @Volatile var currentAce: AceJob? = null
+
+        private fun cancelEngine() {
+            val ace = currentAce
+            if (ace != null) ace.cancel() else Yue2Native.cancel()
+        }
 
         fun dataDir(ctx: Context): File = ctx.getExternalFilesDir(null) ?: ctx.filesDir
 
@@ -258,7 +288,7 @@ class GenerationService : Service() {
         fun cancel(ctx: Context, id: String, dir: File) {
             if (current == id) {
                 cancelRequested = true
-                Yue2Native.cancel()
+                cancelEngine()
             } else {
                 SongStore.update(dir) { if (it.optString("status") == "queued") it.put("status", "cancelled") }
                 Events.send(mapOf("type" to "job", "id" to id, "status" to "cancelled"))

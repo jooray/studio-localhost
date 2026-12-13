@@ -1,0 +1,963 @@
+{
+ "prompts": [
+  {
+   "caption": "Energetic synthwave pop, female vocal",
+   "lyrics": "[Verse]\nNeon rain on an empty street\n[Chorus]\nRun, run",
+   "abc": true,
+   "chat": "<|im_start|>system\n# Instruction\nGenerate audio semantic tokens based on the given conditions:<|im_end|>\n<|im_start|>user\n# Caption\nEnergetic synthwave pop, female vocal\n\n# Lyric\n[Verse]\nNeon rain on an empty street\n[Chorus]\nRun, run\n\n\n# Reference\nnone\nuse_abc: true<|im_end|>\n<|im_start|>assistant\n"
+  },
+  {
+   "caption": "  Lo-fi piano  ",
+   "lyrics": "",
+   "abc": false,
+   "chat": "<|im_start|>system\n# Instruction\nGenerate audio semantic tokens based on the given conditions:<|im_end|>\n<|im_start|>user\n# Caption\nLo-fi piano\n\n# Lyric\n[Instrumental]\n\n\n# Reference\nnone\nuse_abc: false<|im_end|>\n<|im_start|>assistant\n"
+  },
+  {
+   "caption": "Ambient",
+   "lyrics": "[Intro]\n\n[Outro]\n",
+   "abc": false,
+   "chat": "<|im_start|>system\n# Instruction\nGenerate audio semantic tokens based on the given conditions:<|im_end|>\n<|im_start|>user\n# Caption\nAmbient\n\n# Lyric\n[Instrumental]\n\n\n# Reference\nnone\nuse_abc: false<|im_end|>\n<|im_start|>assistant\n"
+  },
+  {
+   "caption": "Rock",
+   "lyrics": "line one  \r\n  line two\rline three\n\n",
+   "abc": true,
+   "chat": "<|im_start|>system\n# Instruction\nGenerate audio semantic tokens based on the given conditions:<|im_end|>\n<|im_start|>user\n# Caption\nRock\n\n# Lyric\nline one\nline two\nline three\n\n\n\n# Reference\nnone\nuse_abc: true<|im_end|>\n<|im_start|>assistant\n"
+  },
+  {
+   "caption": "Ballad",
+   "lyrics": "[00:12][Verse] \n[*]\nWords here",
+   "abc": false,
+   "chat": "<|im_start|>system\n# Instruction\nGenerate audio semantic tokens based on the given conditions:<|im_end|>\n<|im_start|>user\n# Caption\nBallad\n\n# Lyric\n[00:12][Verse]\n[*]\nWords here\n\n\n# Reference\nnone\nuse_abc: false<|im_end|>\n<|im_start|>assistant\n"
+  },
+  {
+   "caption": "Č ž ünïcödé 曲",
+   "lyrics": "日本語の歌詞\n[Chorus]\n",
+   "abc": true,
+   "chat": "<|im_start|>system\n# Instruction\nGenerate audio semantic tokens based on the given conditions:<|im_end|>\n<|im_start|>user\n# Caption\nČ ž ünïcödé 曲\n\n# Lyric\n日本語の歌詞\n[Chorus]\n\n\n# Reference\nnone\nuse_abc: true<|im_end|>\n<|im_start|>assistant\n"
+  },
+  {
+   "caption": "Long",
+   "lyrics": "la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la ",
+   "abc": false,
+   "chat": "<|im_start|>system\n# Instruction\nGenerate audio semantic tokens based on the given conditions:<|im_end|>\n<|im_start|>user\n# Caption\nLong\n\n# Lyric\nla la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la la l\n\n# Reference\nnone\nuse_abc: false<|im_end|>\n<|im_start|>assistant\n"
+  }
+ ],
+ "plans": [
+  {
+   "plan": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 30\nkeyscale: F minor\ntimesignature: 4\n</think>",
+   "meta": {
+    "caption": [
+     "str",
+     "A high-energy synthwave track driven by an insistent four-on-the-floor drum machine beat with prominent gated reverb on the snare. A punchy, sequenced synth bassline provides a powerful low-end foundation."
+    ],
+    "bpm": [
+     "int",
+     120
+    ],
+    "keyscale": [
+     "str",
+     "F minor"
+    ],
+    "timesignature": [
+     "str",
+     "4"
+    ],
+    "duration": [
+     "int",
+     30
+    ]
+   }
+  },
+  {
+   "plan": "<think>\nbpm: 96.5\ncaption: 'Quoted: caption with colon'\nduration: 45.25\nkeyscale: A♭ major\nlanguage: en, es\ntimesignature: 3/4\n</think>",
+   "meta": {
+    "caption": [
+     "str",
+     "Quoted: caption with colon"
+    ],
+    "bpm": [
+     "float",
+     96.5
+    ],
+    "keyscale": [
+     "str",
+     "A♭ major"
+    ],
+    "timesignature": [
+     "str",
+     "3/4"
+    ],
+    "duration": [
+     "float",
+     45.25
+    ],
+    "language": [
+     "str",
+     "en, es"
+    ]
+   }
+  },
+  {
+   "plan": "<think>\nbpm: 140\ncaption: \"Double \\\"quoted\\\" caption\"\nduration: 200\nkeyscale: C# minor\nlanguage: ja\ntimesignature: 6\n</think>",
+   "meta": {
+    "caption": [
+     "str",
+     "Double \"quoted\" caption"
+    ],
+    "bpm": [
+     "int",
+     140
+    ],
+    "keyscale": [
+     "str",
+     "C# minor"
+    ],
+    "timesignature": [
+     "str",
+     "6"
+    ],
+    "duration": [
+     "int",
+     200
+    ],
+    "language": [
+     "str",
+     "ja"
+    ]
+   }
+  },
+  {
+   "plan": "<think>\nbpm: 100\ncaption: N/A\nduration: 30\nkeyscale: G major\nlanguage: unknown\ntimesignature: 4\n</think>",
+   "meta": {
+    "bpm": [
+     "int",
+     100
+    ],
+    "keyscale": [
+     "str",
+     "G major"
+    ],
+    "timesignature": [
+     "str",
+     "4"
+    ],
+    "duration": [
+     "int",
+     30
+    ],
+    "language": [
+     "str",
+     "unknown"
+    ]
+   }
+  },
+  {
+   "plan": "<think>\nbpm: 0x1F\ncaption: yes\nduration: 1:30\nkeyscale: null\ntimesignature: 3:4\n</think>",
+   "meta": {
+    "bpm": [
+     "int",
+     31
+    ],
+    "timesignature": [
+     "str",
+     "184"
+    ],
+    "duration": [
+     "int",
+     90
+    ]
+   }
+  },
+  {
+   "plan": "<think>\nbpm: 120\ncaption: plain # with comment\nduration: 30.\nlanguage: no\n</think>",
+   "meta": {
+    "caption": [
+     "str",
+     "plain"
+    ],
+    "bpm": [
+     "int",
+     120
+    ],
+    "duration": [
+     "float",
+     30.0
+    ],
+    "language": [
+     "bool",
+     false
+    ]
+   }
+  },
+  {
+   "plan": "<think>\nbpm: 120\ncaption: Genre: rock, loud\nduration: 30\n</think>",
+   "error": "ValueError"
+  },
+  {
+   "plan": "<think>\njust text\n</think>",
+   "error": "TypeError"
+  },
+  {
+   "plan": "<think>\n</think>",
+   "error": "TypeError"
+  },
+  {
+   "plan": "<think>\nbpm: 120\ncaption: one\nnot a key line\n</think>",
+   "error": "ValueError"
+  }
+ ],
+ "given": [
+  {
+   "text": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 30\nkeyscale: F minor\ntimesignature: 4\n</think>",
+   "given": {
+    "duration": "12"
+   },
+   "result": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 12\n"
+  },
+  {
+   "text": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 30\nkeyscale: F minor\ntimesignature: 4\n</think>",
+   "given": {
+    "duration": "30"
+   },
+   "result": null
+  },
+  {
+   "text": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 30\nkeyscale: F minor\ntimesignature: 4\n</think>",
+   "given": {
+    "bpm": "90",
+    "keyscale": "A minor"
+   },
+   "result": "<think>\nbpm: 90\n"
+  },
+  {
+   "text": "<think>\nbpm: 120\ncaption: x\nkeyscale: F minor\n</think>",
+   "given": {
+    "duration": "15"
+   },
+   "result": "<think>\nbpm: 120\ncaption: x\nduration: 15\n"
+  },
+  {
+   "text": "<think>\nbpm: 120\ncaption: x\n</think>",
+   "given": {
+    "timesignature": "3"
+   },
+   "result": "<think>\nbpm: 120\ncaption: x\ntimesignature: 3\n"
+  }
+ ],
+ "replace_duration": [
+  {
+   "plan": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 30\nkeyscale: F minor\ntimesignature: 4\n</think>",
+   "seconds": 12.0,
+   "result": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 12\nkeyscale: F minor\ntimesignature: 4\n</think>"
+  },
+  {
+   "plan": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 30\nkeyscale: F minor\ntimesignature: 4\n</think>",
+   "seconds": 600.0,
+   "result": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 600\nkeyscale: F minor\ntimesignature: 4\n</think>"
+  },
+  {
+   "plan": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 30\nkeyscale: F minor\ntimesignature: 4\n</think>",
+   "seconds": 33.5,
+   "result": "<think>\nbpm: 120\ncaption: A high-energy synthwave track driven by an insistent four-on-the-floor drum\n  machine beat with prominent gated reverb on the snare. A punchy, sequenced synth\n  bassline provides a powerful low-end foundation.\nduration: 33.5\nkeyscale: F minor\ntimesignature: 4\n</think>"
+  },
+  {
+   "plan": "<think>\nbpm: 1\ncaption: x\n</think>",
+   "seconds": 20.0,
+   "result": "<think>\nbpm: 1\ncaption: x\nduration: 20\n</think>"
+  }
+ ],
+ "abc": [
+  {
+   "text": "X:1\nM:4/4\nK:C\nCDEF|GABc|",
+   "complete": "X:1\nM:4/4\nK:C\nCDEF|GABc|",
+   "metas": {
+    "keyscale": "C major",
+    "timesignature": "4"
+   }
+  },
+  {
+   "text": "X:1\nK:Am\n\"Am|\"A2 B2|c4|]\nde",
+   "complete": "X:1\nK:Am\n\"Am|\"A2 B2|c4|]",
+   "metas": {
+    "keyscale": "A minor"
+   }
+  },
+  {
+   "text": "X:1\nK:C\n% |comment|\nzz",
+   "complete": "",
+   "metas": {
+    "keyscale": "C major"
+   }
+  },
+  {
+   "text": "no header |CD|",
+   "complete": "",
+   "metas": {}
+  },
+  {
+   "text": "X:1\nK:D\nD2 E2 :| F",
+   "complete": "X:1\nK:D\nD2 E2 :|",
+   "metas": {
+    "keyscale": "D major"
+   }
+  },
+  {
+   "text": "X:1\nQ:1/4=120\nM:3/4\nK:Bb\nB2|",
+   "complete": "X:1\nQ:1/4=120\nM:3/4\nK:Bb\nB2|",
+   "metas": {
+    "keyscale": "B♭ major",
+    "timesignature": "3",
+    "bpm": 120
+   }
+  }
+ ],
+ "format15g": [
+  [
+   12.0,
+   "12"
+  ],
+  [
+   600.0,
+   "600"
+  ],
+  [
+   12.5,
+   "12.5"
+  ],
+  [
+   0.30000000000000004,
+   "0.3"
+  ],
+  [
+   1e-05,
+   "1e-05"
+  ],
+  [
+   1.2345678901234568e+17,
+   "1.23456789012346e+17"
+  ],
+  [
+   5.0,
+   "5"
+  ],
+  [
+   33.333333333333336,
+   "33.3333333333333"
+  ]
+ ],
+ "conditions": [
+  {
+   "condition": {
+    "caption": "A song",
+    "lyrics": "[Verse]\nNeon rain on an empty street\nI hear the city skip a beat",
+    "duration_seconds": 30.0,
+    "bpm": 120,
+    "timesignature": "4",
+    "keyscale": "F minor",
+    "vocal_language": null
+   },
+   "nan_bpm": false,
+   "prompt": "# Instruction\nGenerate audio semantic tokens based on the given conditions:\n\n# Caption\nA song\n\n# Metas\n- bpm: 120\n- timesignature: 4\n- keyscale: F minor\n- duration: 30 seconds\n<|endoftext|>\n",
+   "lyric": "# Languages\nen\n\n# Lyric\n[Verse]\nNeon rain on an empty street\nI hear the city skip a beat<|endoftext|>\n"
+  },
+  {
+   "condition": {
+    "caption": "Inst",
+    "lyrics": "[Intro]\n[Outro]",
+    "duration_seconds": 12.4,
+    "bpm": null,
+    "timesignature": "4 time signature",
+    "keyscale": "",
+    "vocal_language": "en"
+   },
+   "nan_bpm": false,
+   "prompt": "# Instruction\nGenerate audio semantic tokens based on the given conditions:\n\n# Caption\nInst\n\n# Metas\n- bpm: N/A\n- timesignature: 4\n- keyscale: N/A\n- duration: 13 seconds\n<|endoftext|>\n",
+   "lyric": "# Languages\nzxx\n\n# Lyric\n[Intro]\n[Outro]<|endoftext|>\n"
+  },
+  {
+   "condition": {
+    "caption": "Es",
+    "lyrics": "Bailando bajo la luna, corazón",
+    "duration_seconds": 59.0,
+    "bpm": 96.5,
+    "timesignature": null,
+    "keyscale": "-1",
+    "vocal_language": "es, en"
+   },
+   "nan_bpm": false,
+   "prompt": "# Instruction\nGenerate audio semantic tokens based on the given conditions:\n\n# Caption\nEs\n\n# Metas\n- bpm: 96.5\n- timesignature: N/A\n- keyscale: N/A\n- duration: 59 seconds\n<|endoftext|>\n",
+   "lyric": "# Languages\nes\n\n# Lyric\nBailando bajo la luna, corazón<|endoftext|>\n"
+  },
+  {
+   "condition": {
+    "caption": "De",
+    "lyrics": "Ich gehe nach Hause und singe ein Lied über die Nacht",
+    "duration_seconds": 10.0,
+    "bpm": "None",
+    "timesignature": "3",
+    "keyscale": "A minor",
+    "vocal_language": "unknown"
+   },
+   "nan_bpm": false,
+   "prompt": "# Instruction\nGenerate audio semantic tokens based on the given conditions:\n\n# Caption\nDe\n\n# Metas\n- bpm: N/A\n- timesignature: 3\n- keyscale: A minor\n- duration: 10 seconds\n<|endoftext|>\n",
+   "lyric": "# Languages\nde\n\n# Lyric\nIch gehe nach Hause und singe ein Lied über die Nacht<|endoftext|>\n"
+  },
+  {
+   "condition": {
+    "caption": "Ja",
+    "lyrics": "[Verse]\n夜の街を歩いて 君を想う",
+    "duration_seconds": 100.0001,
+    "bpm": null,
+    "timesignature": 3,
+    "keyscale": "C major",
+    "vocal_language": null
+   },
+   "nan_bpm": true,
+   "prompt": "# Instruction\nGenerate audio semantic tokens based on the given conditions:\n\n# Caption\nJa\n\n# Metas\n- bpm: N/A\n- timesignature: 3\n- keyscale: C major\n- duration: 101 seconds\n<|endoftext|>\n",
+   "lyric": "# Languages\nja\n\n# Lyric\n[Verse]\n夜の街を歩いて 君を想う<|endoftext|>\n"
+  },
+  {
+   "condition": {
+    "caption": "Sk",
+    "lyrics": "Kráčam po meste a spievam si pieseň o noci",
+    "duration_seconds": 20.0,
+    "vocal_language": "None"
+   },
+   "nan_bpm": false,
+   "prompt": "# Instruction\nGenerate audio semantic tokens based on the given conditions:\n\n# Caption\nSk\n\n# Metas\n- bpm: N/A\n- timesignature: N/A\n- keyscale: N/A\n- duration: 20 seconds\n<|endoftext|>\n",
+   "lyric": "# Languages\nsk\n\n# Lyric\nKráčam po meste a spievam si pieseň o noci<|endoftext|>\n"
+  }
+ ],
+ "langid": [
+  [
+   "Neon rain on an empty street",
+   "en"
+  ],
+  [
+   "Bailando bajo la luna",
+   "es"
+  ],
+  [
+   "Ich gehe nach Hause",
+   "de"
+  ],
+  [
+   "夜の街を歩いて",
+   "ja"
+  ],
+  [
+   "Je t'aime mon amour pour toujours",
+   "fr"
+  ],
+  [
+   "Kráčam po meste",
+   "sk"
+  ],
+  [
+   "Привет, как дела",
+   "ru"
+  ],
+  [
+   "사랑해요 영원히",
+   "ko"
+  ],
+  [
+   "Ciao bella, ti amo",
+   "it"
+  ],
+  [
+   "Olá, tudo bem com você",
+   "pt"
+  ]
+ ],
+ "timeline": [
+  {
+   "n": 300,
+   "retake": null,
+   "windows": [
+    {
+     "start": 0,
+     "end": 300,
+     "overlap": 0,
+     "redo": 0,
+     "final": true,
+     "pcm_start": 0,
+     "begin": 0
+    }
+   ],
+   "pcm": {
+    "n": 576000,
+    "sum": 8607.446359360481,
+    "sumsq": 577314.300393704,
+    "samples": [
+     [
+      0,
+      0.0,
+      1.0
+     ],
+     [
+      1,
+      0.0003100000030826777,
+      0.9999999403953552
+     ],
+     [
+      1000,
+      0.30505862832069397,
+      0.9427546858787537
+     ],
+     [
+      192000,
+      0.16943900287151337,
+      -0.7690480947494507
+     ],
+     [
+      288000,
+      0.9675647020339966,
+      -0.8624895811080933
+     ],
+     [
+      575999,
+      0.48912933468818665,
+      0.4880732595920563
+     ]
+    ]
+   },
+   "latent_frames": 300,
+   "latent_sum": 1678.8620650589287
+  },
+  {
+   "n": 768,
+   "retake": null,
+   "windows": [
+    {
+     "start": 0,
+     "end": 768,
+     "overlap": 0,
+     "redo": 0,
+     "final": true,
+     "pcm_start": 0,
+     "begin": 0
+    }
+   ],
+   "pcm": {
+    "n": 1474560,
+    "sum": 350.940882225525,
+    "sumsq": 1474205.6522114184,
+    "samples": [
+     [
+      0,
+      0.0,
+      1.0
+     ],
+     [
+      1,
+      0.0003100000030826777,
+      0.9999999403953552
+     ],
+     [
+      1000,
+      0.30505862832069397,
+      0.9427546858787537
+     ],
+     [
+      491520,
+      0.9999921917915344,
+      -0.8182768821716309
+     ],
+     [
+      737280,
+      0.7028980851173401,
+      0.794743001461029
+     ],
+     [
+      1474559,
+      -0.9999331831932068,
+      0.2629048526287079
+     ]
+    ]
+   },
+   "latent_frames": 768,
+   "latent_sum": 64.90224035519304
+  },
+  {
+   "n": 1000,
+   "retake": null,
+   "windows": [
+    {
+     "start": 0,
+     "end": 768,
+     "overlap": 0,
+     "redo": 0,
+     "final": false,
+     "pcm_start": 0,
+     "begin": 0
+    },
+    {
+     "start": 512,
+     "end": 1000,
+     "overlap": 256,
+     "redo": 16,
+     "final": true,
+     "pcm_start": 0,
+     "begin": 983040
+    }
+   ],
+   "pcm": {
+    "n": 1920000,
+    "sum": 5427.500577423559,
+    "sumsq": 1756604.7326978347,
+    "samples": [
+     [
+      0,
+      0.0,
+      1.0
+     ],
+     [
+      1,
+      0.0003100000030826777,
+      0.9999999403953552
+     ],
+     [
+      1000,
+      0.30505862832069397,
+      0.9427546858787537
+     ],
+     [
+      640000,
+      -0.4614800810813904,
+      -0.6747968792915344
+     ],
+     [
+      960000,
+      0.752139151096344,
+      0.9474474787712097
+     ],
+     [
+      1919999,
+      0.2764141857624054,
+      0.9470080733299255
+     ]
+    ]
+   },
+   "latent_frames": 1000,
+   "latent_sum": 3971.574588853225
+  },
+  {
+   "n": 2000,
+   "retake": null,
+   "windows": [
+    {
+     "start": 0,
+     "end": 768,
+     "overlap": 0,
+     "redo": 0,
+     "final": false,
+     "pcm_start": 0,
+     "begin": 0
+    },
+    {
+     "start": 512,
+     "end": 1280,
+     "overlap": 256,
+     "redo": 16,
+     "final": false,
+     "pcm_start": 0,
+     "begin": 983040
+    },
+    {
+     "start": 1024,
+     "end": 1792,
+     "overlap": 256,
+     "redo": 16,
+     "final": false,
+     "pcm_start": 0,
+     "begin": 1966080
+    },
+    {
+     "start": 1536,
+     "end": 2000,
+     "overlap": 256,
+     "redo": 16,
+     "final": true,
+     "pcm_start": 0,
+     "begin": 2949120
+    }
+   ],
+   "pcm": {
+    "n": 3840000,
+    "sum": 2764.7341955546335,
+    "sumsq": 3348676.360857893,
+    "samples": [
+     [
+      0,
+      0.0,
+      1.0
+     ],
+     [
+      1,
+      0.0003100000030826777,
+      0.9999999403953552
+     ],
+     [
+      1000,
+      0.30505862832069397,
+      0.9427546858787537
+     ],
+     [
+      1280000,
+      0.895279049873352,
+      0.4444659948348999
+     ],
+     [
+      1920000,
+      0.2758182883262634,
+      0.9468441605567932
+     ],
+     [
+      3839999,
+      -0.9130309224128723,
+      -0.9924056529998779
+     ]
+    ]
+   },
+   "latent_frames": 2000,
+   "latent_sum": 1280.8800035129966
+  },
+  {
+   "n": 1300,
+   "retake": {
+    "cut": 400,
+    "source": 1000
+   },
+   "windows": [
+    {
+     "start": 144,
+     "end": 912,
+     "overlap": 256,
+     "redo": 0,
+     "final": false,
+     "pcm_start": 491520,
+     "begin": 768000
+    },
+    {
+     "start": 656,
+     "end": 1300,
+     "overlap": 256,
+     "redo": 16,
+     "final": true,
+     "pcm_start": 0,
+     "begin": 1259520
+    }
+   ],
+   "pcm": {
+    "n": 2496000,
+    "sum": 3076.574977317771,
+    "sumsq": 2185458.707016656,
+    "samples": [
+     [
+      0,
+      0.0,
+      1.0
+     ],
+     [
+      1,
+      0.0003100000030826777,
+      0.9999999403953552
+     ],
+     [
+      1000,
+      0.30505862832069397,
+      0.9427546858787537
+     ],
+     [
+      832000,
+      0.3358067274093628,
+      0.9825419187545776
+     ],
+     [
+      1248000,
+      -0.394557923078537,
+      -0.9027252793312073
+     ],
+     [
+      2495999,
+      0.06831926852464676,
+      -0.6555894613265991
+     ]
+    ]
+   },
+   "latent_frames": 1300,
+   "latent_sum": 2964.7172973376905
+  },
+  {
+   "n": 900,
+   "retake": {
+    "cut": 0,
+    "source": 1000
+   },
+   "windows": [
+    {
+     "start": 0,
+     "end": 768,
+     "overlap": 0,
+     "redo": 0,
+     "final": false,
+     "pcm_start": 0,
+     "begin": 0
+    },
+    {
+     "start": 512,
+     "end": 900,
+     "overlap": 256,
+     "redo": 16,
+     "final": true,
+     "pcm_start": 0,
+     "begin": 983040
+    }
+   ],
+   "pcm": {
+    "n": 1728000,
+    "sum": 5252.943672114428,
+    "sumsq": 1563849.4787523213,
+    "samples": [
+     [
+      0,
+      0.0,
+      1.0
+     ],
+     [
+      1,
+      0.0003100000030826777,
+      0.9999999403953552
+     ],
+     [
+      1000,
+      0.30505862832069397,
+      0.9427546858787537
+     ],
+     [
+      576000,
+      0.4888589382171631,
+      0.4877764880657196
+     ],
+     [
+      864000,
+      -0.7205702662467957,
+      0.021085327491164207
+     ],
+     [
+      1727999,
+      -0.060423094779253006,
+      -0.9793407320976257
+     ]
+    ]
+   },
+   "latent_frames": 900,
+   "latent_sum": 1295.0630004727204
+  },
+  {
+   "n": 700,
+   "retake": {
+    "cut": 100,
+    "source": 1000
+   },
+   "windows": [
+    {
+     "start": 0,
+     "end": 700,
+     "overlap": 100,
+     "redo": 0,
+     "final": true,
+     "pcm_start": 192000,
+     "begin": 192000
+    }
+   ],
+   "pcm": {
+    "n": 1344000,
+    "sum": 1507.6690024932777,
+    "sumsq": 1344760.0868647487,
+    "samples": [
+     [
+      0,
+      0.0,
+      1.0
+     ],
+     [
+      1,
+      0.0003100000030826777,
+      0.9999999403953552
+     ],
+     [
+      1000,
+      0.30505862832069397,
+      0.9427546858787537
+     ],
+     [
+      448000,
+      0.6051253080368042,
+      0.04722612723708153
+     ],
+     [
+      672000,
+      0.827637255191803,
+      -0.6552644371986389
+     ],
+     [
+      1343999,
+      0.9291595816612244,
+      -0.14159364998340607
+     ]
+    ]
+   },
+   "latent_frames": 700,
+   "latent_sum": 8.983003358370752
+  }
+ ],
+ "gain_excerpt": 0.3895928096839059,
+ "gain_full": 0.864858373251231,
+ "gain_short": 0.9040669803053133,
+ "gain_silence": 1.0,
+ "processed_range": {
+  "start": 1000,
+  "end": 3000,
+  "gain": 1.7,
+  "sum": 83.44623851438519,
+  "first": [
+   [
+    0.6472356915473938,
+    0.4911777973175049
+   ],
+   [
+    0.5559112429618835,
+    0.3808635473251343
+   ],
+   [
+    0.46664077043533325,
+    0.27948063611984253
+   ],
+   [
+    0.46037301421165466,
+    0.275178462266922
+   ]
+  ],
+  "last": [
+   [
+    0.08679597824811935,
+    0.09637502580881119
+   ],
+   [
+    0.14152003824710846,
+    0.10718636214733124
+   ],
+   [
+    0.16829657554626465,
+    0.08029739558696747
+   ],
+   [
+    0.19639848172664642,
+    0.06223247945308685
+   ]
+  ]
+ }
+}

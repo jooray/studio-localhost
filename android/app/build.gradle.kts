@@ -94,6 +94,22 @@ android {
     }
 }
 
+// ACE Music's two native programs (static PIE executables named lib*.so, two CPU levels),
+// built from the acemusic submodule plus patches/acemusic-android.patch. They are not part of
+// the CMake build above: their llama.cpp and ggml are linked statically, apart from yue2.cpp's.
+val aceJniDir = layout.buildDirectory.dir("acemusic-jni")
+val buildAcemusic by tasks.registering(Exec::class) {
+    description = "Builds acemusic-lm and acemusic-audio for arm64 with the NDK"
+    val ndk = android.ndkDirectory
+    inputs.file("../tools/build-acemusic.sh")
+    inputs.file("../patches/acemusic-android.patch")
+    inputs.dir("src/main/cpp/acemusic/src/cpp")
+    outputs.dir(aceJniDir)
+    commandLine("bash", file("../tools/build-acemusic.sh").absolutePath, ndk.absolutePath, aceJniDir.get().asFile.absolutePath)
+}
+android.sourceSets.getByName("main").jniLibs.srcDir(aceJniDir.get().asFile)
+tasks.named("preBuild") { dependsOn(buildAcemusic) }
+
 kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
@@ -104,6 +120,9 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     // Song playback (AudioPlayerChannel). Pure Java/Kotlin; replaces media_kit/libmpv on Android.
     implementation("androidx.media3:media3-exoplayer:1.8.0")
+    // JVM unit tests (the ACE orchestration core); android.jar's org.json is a stub there.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
 
 flutter {

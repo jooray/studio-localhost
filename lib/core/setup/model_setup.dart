@@ -165,6 +165,9 @@ class ModelSetup extends ChangeNotifier {
         if (rt is MlxRuntime) {
           if (!rt.installed && !await _installMlx(rt, f)) return;
           if ((await refresh()).missing.isNotEmpty && !await _setupMlxModel(rt, m, f)) return;
+        } else if (rt is AceMlxRuntime) {
+          if (!rt.installed && !await _installAce(rt, f)) return;
+          if (!await _downloadFiles(rt.modelsDir(m, f), v.files)) return;
         } else if (rt is Yue2CppRuntime) {
           if (!File(p.join(rt.binDir, 'yue-synth')).existsSync() && !await _buildYue2cpp(rt, f)) return;
           if (!File(rt.python()).existsSync() && !await _sidecarVenv()) return;
@@ -241,7 +244,7 @@ class ModelSetup extends ChangeNotifier {
   Future<void> useExistingRuntime(String dir) async {
     final e = engine;
     if (e == null) return;
-    studio.settings.setRuntime(e.runtime == 'mlx' ? 'mlx.dir' : 'yue2cpp.binDir', dir);
+    studio.settings.setRuntime(switch (e.runtime) { 'mlx' => 'mlx.dir', 'acemlx' => 'acemlx.dir', _ => 'yue2cpp.binDir' }, dir);
     final live = studio.engine;
     if (live is SidecarEngine) await live.process.stop();
     await refresh();
@@ -353,6 +356,17 @@ class ModelSetup extends ChangeNotifier {
     return _run(_uv!, ['sync', '--frozen', '--no-dev'], cwd: dir, env: {'UV_PYTHON_PREFERENCE': 'managed'});
   }
 
+  /// acemusic at its pinned commit, in its own venv with the MLX extra (its lockfile pins the rest).
+  Future<bool> _installAce(AceMlxRuntime rt, ModelFormat f) async {
+    if (!_tools() || !await _ensureUv()) return false;
+    if (!await _checkDisk(2 * 1024 * 1024 * 1024)) return false;
+    task = 'Installing ${f.runtime['name'] ?? 'the engine'}';
+    notifyListeners();
+    final dir = rt.engineDir;
+    if (!await _clone(f.runtime['repo'] as String, f.runtime['commit'] as String, dir)) return false;
+    return _run(_uv!, ['sync', '--frozen', '--no-dev', '--extra', 'mlx'], cwd: dir, env: {'UV_PYTHON_PREFERENCE': 'managed'});
+  }
+
   /// Lay out, repair, download and verify the mlx-Yue model folder (sidecar `mlx_setup`, run in the
   /// mlx-Yue venv). A 0.4.4 install (vae/ inside, a .cache tree, one AR precision) is fixed in place
   /// and only the missing files are fetched. Ends with mlx-Yue's own verify_conversion, so a bad
@@ -438,6 +452,7 @@ class ModelSetup extends ChangeNotifier {
     for (final f in files) {
       final out = File(p.join(dir, f.name));
       if (out.existsSync() && out.lengthSync() == f.bytes) continue;
+      await out.parent.create(recursive: true); // names may hold folders (lm/model.safetensors)
       final part = File('${out.path}.part');
       final have = part.existsSync() ? part.lengthSync() : 0;
       if (!await _checkDisk(f.bytes - have)) return false;

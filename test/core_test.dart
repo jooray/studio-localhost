@@ -53,6 +53,44 @@ void main() {
     expect(m.formatFor('android-native')!.defaultVariant('android-native').id, 'Q6_K');
   });
 
+  test('ACE Music: its own engine, credit, redo instead of extend, files with folders', () {
+    final ace = registry.byId('ace-music-v1-flash')!;
+    final yue = registry.byId('yue2-3b')!;
+    const mac = Hardware(os: 'macos', arch: 'arm64', appleSilicon: true, description: '');
+    const linux = Hardware(os: 'linux', arch: 'x86_64', description: '');
+    expect(selectEngine(mac, model: ace)!.id, 'sidecar-ace-mlx');
+    // A YuE2 override does not take ACE songs away from the engine that runs them.
+    expect(selectEngine(mac, model: ace, override: 'sidecar-yue2cpp')!.id, 'sidecar-ace-mlx');
+    expect(selectEngine(mac, model: yue)!.id, 'sidecar-mlx');
+    expect(selectEngine(linux, model: ace), isNull);
+    // Phones: 12 GB and dotprod + fp16, or the model is not offered; YuE2 still is.
+    const bigPhone = Hardware(os: 'android', arch: 'arm64-v8a', description: '',
+        extra: {'memoryBytes': 11400000000, 'cpuFeatures': ['fp', 'asimd', 'asimdhp', 'asimddp', 'i8mm']});
+    const smallPhone = Hardware(os: 'android', arch: 'arm64-v8a', description: '',
+        extra: {'memoryBytes': 7600000000, 'cpuFeatures': ['fp', 'asimd', 'asimdhp', 'asimddp']});
+    const oldPhone = Hardware(os: 'android', arch: 'arm64-v8a', description: '',
+        extra: {'memoryBytes': 11400000000, 'cpuFeatures': ['fp', 'asimd']});
+    expect(selectEngine(bigPhone, model: ace)!.id, 'android-native');
+    expect(selectEngine(smallPhone, model: ace), isNull);
+    expect(selectEngine(oldPhone, model: ace), isNull);
+    expect(selectEngine(smallPhone, model: yue)!.id, 'android-native');
+    const smallMac = Hardware(os: 'macos', arch: 'arm64', appleSilicon: true, description: '', extra: {'memory_bytes': 8589934592});
+    expect(selectEngine(smallMac, model: ace), isNull);
+    expect(ace.attribution!.text, 'ACE Music');
+    expect(ace.attribution!.url, 'https://acemusic.ai');
+    expect(yue.attribution, isNull);
+    expect(ace.features.extend, isFalse);
+    expect(ace.features.redoFrom, isTrue);
+    expect(ace.limits.steps, [8, 15]);
+    expect(ace.shortName, 'ACE Flash');
+    final files = ace.formatFor('sidecar-ace-mlx')!.variants.single.files;
+    for (final f in files) {
+      // Pinned to a revision, never main; the license travels with the weights.
+      expect(f.url, contains('/resolve/24af681c6be59f85cca8213a898de2e0b854ea04/${f.name}'));
+    }
+    expect(files.map((f) => f.name), containsAll(['LICENSE', 'lm/model.safetensors', 'dit/weights.safetensors', 'decoder/weights.safetensors']));
+  });
+
   test('song.json round trip', () {
     final dir = Directory.systemTemp.createTempSync('song');
     File('${dir.path}/song.json').writeAsStringSync(jsonEncode({

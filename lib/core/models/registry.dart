@@ -33,6 +33,9 @@ class Licence {
 
   final String spdx;
   final String name;
+
+  /// For lines: the SPDX id, or the name of a licence SPDX has no id for (LicenseRef-…).
+  String get label => spdx.startsWith('LicenseRef-') ? name : spdx;
   final String url;
   final String summary;
 
@@ -42,6 +45,14 @@ class Licence {
         url: j['url'] as String? ?? '',
         summary: j['summary'] as String? ?? '',
       );
+}
+
+/// A credit the model's licence asks for, shown as [text] linked to [url].
+class Attribution {
+  const Attribution(this.text, this.url);
+
+  final String text;
+  final String url;
 }
 
 class ModelFeatures {
@@ -56,6 +67,13 @@ class ModelFeatures {
   bool get abcScore => _j['abc_score'] == true;
   bool get lyricsSections => _j['lyrics_sections'] == true;
   List<String> get planningModes => List<String>.from(_j['planning_modes'] as List? ?? const []);
+
+  /// Redo a song from a point to its planned end (ACE Music's retake): the plan and the words
+  /// stay, the music after the cut is new. Shown on the extend screen instead of extending.
+  bool get redoFrom => _j['redo_from'] == true;
+
+  /// The plan takes a given tempo and key instead of choosing them (ACE Music).
+  bool get planControls => _j['plan_controls'] == true;
 }
 
 class ModelLimits {
@@ -155,6 +173,18 @@ class ModelFormat {
   Map<String, dynamic> get runtime => Map<String, dynamic>.from(_j['runtime'] as Map? ?? const {});
   String? get licenceNote => _j['licence_note'] as String?;
 
+  /// What the device needs for this format (registry "requires"): {"memory_bytes": N,
+  /// "cpu_features": ["asimddp"]}. Missing facts about the device count as met.
+  bool fits({int? memoryBytes, List<String>? cpuFeatures}) {
+    final r = _j['requires'];
+    if (r is! Map) return true;
+    final mem = r['memory_bytes'];
+    if (mem is num && memoryBytes != null && memoryBytes < mem) return false;
+    final need = r['cpu_features'];
+    if (need is List && cpuFeatures != null && !need.every(cpuFeatures.contains)) return false;
+    return true;
+  }
+
   ModelVariant? variant(String? id) {
     for (final v in variants) {
       if (v.id == id) return v;
@@ -193,6 +223,15 @@ class ModelSpec {
   String get by => _j['by'] as String? ?? '';
   String get summary => _j['summary'] as String? ?? '';
   String get homepage => _j['homepage'] as String? ?? '';
+
+  /// Short name for tight cells ("ACE"); the name's first word when the registry has none.
+  String get shortName => _j['short_name'] as String? ?? name.split(' ').first;
+
+  Attribution? get attribution {
+    final a = _j['attribution'];
+    if (a is! Map || a['text'] is! String || a['url'] is! String) return null;
+    return Attribution(a['text'] as String, a['url'] as String);
+  }
 
   ModelFormat? formatFor(String engineId) {
     for (final f in formats) {

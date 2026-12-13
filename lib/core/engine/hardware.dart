@@ -12,6 +12,9 @@ class Hardware {
   final String description;
   final Map<String, dynamic> extra;
 
+  int? get memoryBytes => (extra['memoryBytes'] ?? extra['memory_bytes']) as int?;
+  List<String>? get cpuFeatures => (extra['cpuFeatures'] as List?)?.cast<String>();
+
   /// Host keys used by EngineDescriptor.hosts.
   List<String> get hostKeys => [
         os,
