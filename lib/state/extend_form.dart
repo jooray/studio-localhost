@@ -45,9 +45,16 @@ class ExtendForm extends ChangeNotifier {
   List<int> get stepChoices => model?.limits.steps ?? const [32];
   List<String> get precisions => (model == null ? null : studio.descriptorFor(model!))?.precisions ?? const [];
 
-  /// The model redoes the song from a point to its planned end (ACE Music) instead of extending:
-  /// one cut, no added length, the song's own words and plan.
-  bool get redo => model?.features.redoFrom ?? false;
+  /// ACE Music can also redo a song from a point to its planned end: one cut, no added length,
+  /// the song's own words and plan. [redoMode] picks it where the model does both.
+  bool redoMode = false;
+  bool get canRedo => model?.features.redoFrom ?? false;
+  bool get canExtend => model?.features.extend ?? true;
+  bool get redo => canRedo && (redoMode || !canExtend);
+
+  /// The model writes the whole song in one timeline (ACE Music): an extension goes on from the
+  /// end of the section under the song's own style, with the song's words plus any new verses.
+  bool get wholeSong => canRedo;
   double get sectionLength => sectionEnd - sectionStart;
   double get finalLength => source == null ? 0 : sectionStart + sectionLength + (natural ? 0 : add);
 
@@ -56,11 +63,8 @@ class ExtendForm extends ChangeNotifier {
     sourceId = s.id;
     sectionStart = math.max(0, dur - 30);
     sectionEnd = dur;
-    if (redo) {
-      // A redo keeps the start: by default the second half, at most the last 30 s, is new.
-      natural = true;
-      sectionStart = math.max(0, dur - math.min(30, dur / 2));
-    }
+    redoMode = false;
+    _sectionFor(dur);
     style.text = s.style;
     lyrics.text = s.lyrics;
     mode = modes.contains(s.mode) ? s.mode : (modes.isEmpty ? '' : modes.last);
@@ -69,6 +73,23 @@ class ExtendForm extends ChangeNotifier {
     precision = s.precision ?? precision;
     notifyListeners();
   }
+
+  void _sectionFor(double dur) {
+    sectionEnd = dur;
+    if (redo) {
+      // A redo keeps the start: by default the second half, at most the last 30 s, is new.
+      natural = true;
+      sectionStart = math.max(0, dur - math.min(30, dur / 2));
+    } else {
+      sectionStart = math.max(0, dur - 30);
+      if (wholeSong) natural = false; // the length to add is always given
+    }
+  }
+
+  void setRedo(bool v) => update(() {
+        redoMode = v;
+        _sectionFor(source?.seconds ?? 0);
+      });
 
   /// Pick up a hand-off from the Library, or default to the newest song.
   void ensureSource(String? handoff) {
@@ -117,7 +138,7 @@ class ExtendForm extends ChangeNotifier {
         'section_start': double.parse(sectionStart.toStringAsFixed(2)),
         'section_end': atEnd ? null : double.parse(sectionEnd.toStringAsFixed(2)),
         'section_seconds': double.parse(sectionLength.toStringAsFixed(2)),
-        'add_seconds': natural || redo ? null : add.round(),
+        'add_seconds': redo || (natural && !wholeSong) ? null : add.round(),
         'crossfade': crossfade,
         if (redo) 'redo': true,
       },

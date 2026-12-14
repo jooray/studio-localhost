@@ -53,7 +53,7 @@ void main() {
     expect(m.formatFor('android-native')!.defaultVariant('android-native').id, 'Q6_K');
   });
 
-  test('ACE Music: its own engine, credit, redo instead of extend, files with folders', () {
+  test('ACE Music: its own engine, credit, extend and redo, files with folders', () {
     final ace = registry.byId('ace-music-v1-flash')!;
     final yue = registry.byId('yue2-3b')!;
     const mac = Hardware(os: 'macos', arch: 'arm64', appleSilicon: true, description: '');
@@ -79,7 +79,7 @@ void main() {
     expect(ace.attribution!.text, 'ACE Music');
     expect(ace.attribution!.url, 'https://acemusic.ai');
     expect(yue.attribution, isNull);
-    expect(ace.features.extend, isFalse);
+    expect(ace.features.extend, isTrue);
     expect(ace.features.redoFrom, isTrue);
     expect(ace.limits.steps, [8, 15]);
     expect(ace.shortName, 'ACE Flash');

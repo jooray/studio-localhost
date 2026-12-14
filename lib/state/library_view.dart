@@ -48,8 +48,17 @@ class LibraryView extends ChangeNotifier {
       _runs(s) && (studio.modelOf(s)!.features.extend || studio.modelOf(s)!.features.redoFrom) &&
       s.status == SongStatus.done && s.hasTokens && s.hasAudio;
 
-  /// The song's model redoes from a point instead of extending (ACE Music).
-  bool redoes(Song s) => studio.modelOf(s)?.features.redoFrom ?? false;
+  /// The song's model only redoes from a point and cannot extend.
+  bool redoes(Song s) {
+    final f = studio.modelOf(s)?.features;
+    return f != null && f.redoFrom && !f.extend;
+  }
+
+  /// The song's model extends and also redoes from a point (ACE Music).
+  bool alsoRedoes(Song s) {
+    final f = studio.modelOf(s)?.features;
+    return f != null && f.redoFrom && f.extend;
+  }
   bool canRerender(Song s) => _runs(s) && studio.modelOf(s)!.features.rerender && s.status == SongStatus.done && s.hasTokens;
 
   /// One quiet line: the model and its licence.

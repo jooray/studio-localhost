@@ -145,7 +145,7 @@
       "features": {
         "generate": true,
         "instrumental": true,
-        "extend": false,
+        "extend": true,
         "rerender": true,
         "abc_score": true,
         "lyrics_sections": true,

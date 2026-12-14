@@ -16,11 +16,11 @@ one in the recording settings; every song keeps the model it was made with:
 - ACE Music V1 Flash by [ACE Music](https://acemusic.ai) (acemusic.ai, TimeDomain, Inc.): songs
   up to 10 minutes with vocals in 30 languages, 48 kHz stereo. It plans the song (tempo, key,
   metre, length), can write a score first, then records. You can set the tempo and key
-  yourself, and redo a song from any point with a new take of the rest.
+  yourself, extend a song with new verses, and redo it from any point with a new take of the rest.
 
 What you can do: generate one or several variants, queue work and walk away, play and export,
 re-render with another seed or step count, extend a song from any section (chained extends;
-with ACE Music, redo it from any point), reuse a song's prompt for a new take, and rename songs.
+with ACE Music also redo it from any point), reuse a song's prompt for a new take, and rename songs.
 
 Website, with a short ad and a song the app made: **https://cypherpunk.today/studio-localhost/**
 
@@ -174,7 +174,7 @@ It is keyed by the recording's bytes, so a later cover of the same file (another
 session, a deleted earlier take) skips listening and goes straight to generation.
 
 Self-test (desktop): `STUDIO_SELFTEST=<report dir> STUDIO_SELFTEST_QUIT=1` runs a short
-generate at 8 steps and an extend (ACE Music: a redo) through the real app path and writes
+generate at 8 steps and an extend (ACE Music: an extend and a redo) through the real app path and writes
 `selftest.json`; `STUDIO_SELFTEST_ALSO=<model id>` then records a song of another model, so the
 queue switches engines.
 

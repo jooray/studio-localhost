@@ -39,6 +39,8 @@ class AceEnvironment(
  *  - rerender: the source song's music tokens and condition through the DiT again.
  *  - extend with redo (ACE's retake): the song up to the cut stays, new music tokens are
  *    sampled from the cut to the end of the same plan, then rendered.
+ *  - extend: the same retake at the end of the picked section, under a plan made longer by
+ *    add_seconds and the song's words with their new verses; a score is written on first.
  *
  * Checkpoints live in work/ace and survive the process being killed: the LM token cursor
  * (lm.json, saved at least every 5 s while sampling), each finished DiT window (dit_K.npy) and
@@ -53,6 +55,8 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
     private val params = song.optJSONObject("params") ?: JSONObject()
     private val extend = song.optJSONObject("extend") ?: JSONObject()
     val kind: String = song.optString("kind", "generate")
+    /** An extension (not a redo): the song goes on past its end under a longer plan. */
+    private val extending = kind == "extend" && !extend.optBoolean("redo", false)
     private val files = song.optJSONObject("model")?.optJSONObject("files") ?: JSONObject()
     val lmModel = File(files.optString("lm"))
     val ditModel = File(files.optString("dit"))
@@ -181,6 +185,8 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
         var musicReason: String? = null
         var musicSeconds = 0.0
         var musicSampled = 0
+        /** An extension's retained music ids, set aside while its score is written on. */
+        var musicIds: ArrayList<Int>? = null
 
         fun toJson(): JSONObject = JSONObject()
             .put("stage", stage).put("prefix", JSONArray(prefix)).put("ids", JSONArray(ids))
@@ -194,6 +200,7 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
             .put("lm_complete", lmComplete).put("music_limit", musicLimit)
             .put("music_stage", JSONObject().put("reason", musicReason ?: JSONObject.NULL)
                 .put("seconds", musicSeconds).put("tokens", musicSampled))
+            .put("music_ids", musicIds?.let { JSONArray(it) } ?: JSONObject.NULL)
 
         companion object {
             fun fromJson(o: JSONObject): LmState = LmState().apply {
@@ -215,6 +222,7 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
                     musicSeconds = it.optDouble("seconds", 0.0)
                     musicSampled = it.optInt("tokens", 0)
                 }
+                musicIds = o.optJSONArray("music_ids")?.let { Json.ints(it) }
             }
         }
     }
@@ -244,6 +252,9 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
             cancelFile.delete()
             if (cancelled) return Outcome.CANCELLED
             if (!state.lmComplete && !runLanguageModel()) return Outcome.CANCELLED
+            if (extending && state.musicTokens.size - (base()?.optInt("frame") ?: 0) < FRAME_RATE) {
+                throw IOException("ACE Music ended the song where the extension should start. Pick an earlier point to continue from.")
+            }
             ensureConditionIds()
             if (cancelled) return Outcome.CANCELLED
             val windows = latentTimeline().plan(state.musicTokens.size)
@@ -341,13 +352,26 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
         state.musicSampled = 0
     }
 
-    /** ACE's retake (Session.fork): keep the song up to the cut, write the rest again. */
+    /**
+     * ACE's retake (Session.fork): keep the song up to the cut, write the rest again. An
+     * extension (AceBackend.continue_song) cuts at the end of the picked section and lengthens
+     * the plan; its prompts are tokenized when the language model starts (stage "lengthen").
+     */
     private fun setUpRetake() {
         val src = sourceDir ?: error("extend without a source song")
-        val session = SourceSession.load(src) ?: throw IOException("Redo from here needs the song's ACE Music session (work/ace)")
+        val session = SourceSession.load(src) ?: throw IOException("This needs the song's ACE Music session (work/ace)")
         val n = session.state.musicTokens.size
-        val startS = extend.optDouble("section_start", 0.0)
-        val a = Math.rint(startS * FRAME_RATE).toLong().coerceIn(0L, n.toLong()).toInt()
+        val end = sectionEndFrame(extend.optNullDouble("section_end"), n)
+        var total = 0.0
+        val a = if (extending) {
+            val cut = extensionCut(minOf(n, end), n, session.state.musicReason == "stop")
+            val add = extend.optNullDouble("add_seconds")?.takeIf { it != 0.0 } ?: 30.0
+            total = minOf(Contract.MAX_DURATION_SECONDS, pyRound2(cut / FRAME_RATE.toDouble() + add))
+            if (total <= cut / FRAME_RATE.toDouble() + 1) throw IOException("This song is already as long as ACE Music songs can be (10 minutes)")
+            cut
+        } else {
+            Math.rint(extend.optDouble("section_start", 0.0) * FRAME_RATE).toLong().coerceIn(0L, n.toLong()).toInt()
+        }
         val seedArg = params.optLong("seed", 0)
         val seed = if (seedArg != 0L) seedArg else session.options.optLong("seed", 0)
         val steps = if (params.has("steps") && params.optInt("steps", 0) > 0) params.optInt("steps") else session.options.optInt("steps", DEFAULT_STEPS)
@@ -359,6 +383,8 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
         require(seconds >= 0 && seconds <= committed / SAMPLE_RATE.toDouble()) { "cut is outside the committed audio" }
         val frame = (seconds * FRAME_RATE).toInt() / 2 * 2
         val latent = session.latent()
+        // Songs of more than one DiT window saved by 0.6.0 kept only their last window there.
+        if (latent.size / 128 < n) throw IOException("This song's ACE Music session is incomplete. Re-render it, then try again from the re-render.")
         require(frame % 2 == 0 && frame <= latent.size / 128) { "retake must use an available even frame" }
         val sample = frame.toLong() * SAMPLES_PER_FRAME
         require(sample <= committed) { "retake must start within committed audio" }
@@ -366,8 +392,6 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
         session.copyPcm(pcmFile, 0, sample)
         session.copyPcm(pendingFile(0), sample, minOf(committed, sample + TimelineConst.CONTEXT.toLong() * SAMPLES_PER_FRAME))
         Npy.writeFloats(File(ace, "base_latent.npy"), latent.copyOf(frame * 128), intArrayOf(frame, 128))
-        writeAtomic(baseFile, JSONObject().put("retake", true).put("frame", frame).put("cut_frame", a)
-            .put("source_frames", n).put("committed", sample).toString())
         writeAtomic(decodeFile, JSONObject().put("accepted", 0).put("committed", sample).toString())
         state = LmState().apply {
             stage = src0.stage
@@ -394,6 +418,56 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
             musicTokens = ArrayList(src0.musicTokens.subList(0, frame))
             lmComplete = false
         }
+        var section = ""
+        if (extending) section = lengthen(session.options, total)
+        writeAtomic(baseFile, JSONObject().put("retake", true).put("frame", frame).put("cut_frame", a)
+            .put("end_frame", end).put("source_frames", n).put("committed", sample)
+            .put("extend", extending).put("total_seconds", total).put("section", section).toString())
+    }
+
+    /**
+     * AceBackend._lengthen without its tokenizer: the options, plan and condition of the longer
+     * song. Returns the section the score goes on with ("" for none).
+     */
+    private fun lengthen(base: JSONObject, total: Double): String {
+        val old = base.optString("lyrics")
+        val given = params.optNullString("lyrics")?.takeIf { !params.optBoolean("instrumental", false) && !it.isPyBlank() }
+        val o = JSONObject(base.toString())
+            .put("lyrics", extensionLyrics(old, given ?: old))
+            .put("duration", total)
+        if (o.optNullDouble("max_duration")?.let { it < total } == true) o.put("max_duration", JSONObject.NULL)
+        options = Options.fromJson(o, seed = options.seed, steps = options.steps)
+        val before = state.condition ?: JSONObject()
+        val plan = Contract.replaceCotDuration(state.plan ?: throw IOException("This song has no ACE Music plan to extend"), total)
+        state.plan = plan
+        state.metadata = LinkedHashMap<String, Any?>(Contract.parseCotMetadata(plan))
+        state.condition = JSONObject(before.toString()).put("duration_seconds", total).put("lyrics", options.lyrics)
+        state.musicIds = state.ids
+        state.ids = ArrayList()
+        state.prefix = ArrayList()
+        state.stage = "lengthen"
+        return nextSection(options.lyrics, before.optString("lyrics"))
+    }
+
+    /**
+     * The extension's prompts, with the language model's tokenizer: its score is opened at the
+     * next section and written on (stage abc), or the music goes on at once.
+     */
+    private fun beginExtension(program: LmProgram, chat: String) {
+        val plan = state.plan!!
+        val score = state.abc
+        if (!score.isNullOrEmpty()) {
+            val tokens = state.abcTokens?.takeIf { it.isNotEmpty() } ?: program.encode(score + "</abc>")
+            state.stage = "abc"
+            state.prefix = ArrayList(program.encode(scorePrefixText(chat, plan)))
+            state.ids = ArrayList(program.encode(continuedScore(program.decode(tokens), base()?.optString("section").orEmpty())))
+        } else {
+            state.stage = "music"
+            state.prefix = ArrayList(program.encode(musicPrefixText(chat, plan, null)))
+            state.ids = state.musicIds ?: ArrayList()
+            state.musicIds = null
+        }
+        saveState()
     }
 
     // ------------------------------------------------------------------ language model
@@ -421,8 +495,10 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
         val program = startLm()
         if (cancelled) return false
         val o = options
-        val chat = Contract.chatPrompt(o.caption, o.lyrics, o.abc)
+        // An extension's prompt says whether the song has a score (AceBackend._chat).
+        val chat = Contract.chatPrompt(o.caption, o.lyrics, if (extending) !state.abc.isNullOrEmpty() else o.abc)
         if (state.stage == "plan" && state.prefix.isEmpty()) state.prefix = ArrayList(program.encode(chat))
+        if (state.stage == "lengthen") beginExtension(program, chat)
         val maximum = o.maxDuration ?: Contract.MAX_DURATION_SECONDS
         state.musicLimit = Contract.codeGenerationBudget(o.duration ?: maximum)
         saveState()
@@ -444,7 +520,7 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
                 val seed = when (stage) { "plan" -> Contract.cotRetrySeed(o.seed, state.attempt); "music" -> o.seed + 1; else -> o.seed }
                 when (stage) {
                     "plan" -> progress.onProgress("plan", "Planning", 0, 0, "")
-                    "abc" -> progress.onProgress("plan", "Writing the score", 0, 0, "tokens")
+                    "abc" -> progress.onProgress("plan", if (extending) "Writing the score on" else "Writing the score", 0, 0, "tokens")
                     else -> progress.onProgress("semantic", "Recording", state.musicTokens.size, frames, "tokens")
                 }
                 val started = System.nanoTime()
@@ -541,6 +617,8 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
                     if (end.marker != "</abc>" || !score.endsWith("</abc>")) {
                         val complete = Contract.completedAbcPrefix(score)
                         if (complete.isEmpty()) {
+                            // The desktop writes an extension's score as a score-only session.
+                            if (extending) throw IOException("The score has no playable bar")
                             val withoutAbc = Contract.chatPrompt(o.caption, o.lyrics, false)
                             state.stage = "music"
                             state.prefix = ArrayList(program.encode(withoutAbc + state.plan + "\n\n"))
@@ -556,7 +634,9 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
                     state.abcTokens = ArrayList(state.ids)
                     state.stage = "music"
                     state.prefix = ArrayList(program.encode(chat + state.plan + "\n<abc>\n" + score + "\n\n"))
-                    state.ids = ArrayList()
+                    // An extension's music goes on from the song's retained music ids.
+                    state.ids = state.musicIds ?: ArrayList()
+                    state.musicIds = null
                 } else {
                     state.musicReason = end.reason
                     if (state.musicTokens.isEmpty()) throw IOException("The language model emitted no music tokens")
@@ -653,7 +733,7 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
             addTiming("nar_seconds", result.seconds)
             progress.onProgress("nar", "Mixing", w.end, total, "frames")
         }
-        if (!File(ace, "latent.npy").isFile) Npy.writeFloats(File(ace, "latent.npy"), timeline.latent, intArrayOf(timeline.frames, 128))
+        Npy.writeFloats(File(ace, "latent.npy"), timeline.latent, intArrayOf(timeline.frames, 128))
         return true
     }
 
@@ -759,7 +839,7 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
             .put("condition", state.condition ?: JSONObject.NULL)
             .put("bits", 4)
         if (kind == "rerender") request.put("rerender_of", sourceDir?.path ?: JSONObject.NULL)
-        if (kind == "extend" && b != null) request.put("retake_of", sourceDir?.path ?: JSONObject.NULL).put("cut_seconds", b.optInt("cut_frame") / FRAME_RATE.toDouble())
+        if (kind == "extend" && b != null) request.put(if (extending) "extend_of" else "retake_of", sourceDir?.path ?: JSONObject.NULL).put("cut_seconds", b.optInt("cut_frame") / FRAME_RATE.toDouble())
         writeAtomic(File(work, "request.json"), request.toString(2))
         writeAtomic(File(work, "config.json"), JSONObject().put("backend", "ace").put("audio_backend", "cpp").put("lm_backend", "cpp")
             .put("steps", options.steps).put("sampler", options.sampler).put("bits", 4).toString(2))
@@ -770,7 +850,7 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
             .put("truncated_semantic", state.musicReason == "length" && options.duration == null)
         writeAtomic(resultFile, result.toString())
         // The windows are in latent.npy and the PCM in pcm.f32 now (a later redo starts from them).
-        ace.listFiles().orEmpty().filter { it.name.startsWith("dit_") || it.name.startsWith("dec_") || it.name == "music_tokens.npy" || it.name == "reference.npy" || it.name == "pcm.npy" }.forEach { it.delete() }
+        ace.listFiles().orEmpty().filter { it.name.startsWith("dit_") || it.name.startsWith("dec_") || it.name == "music_tokens.npy" || it.name == "reference.npy" || it.name == "window_latent.npy" || it.name == "pcm.npy" }.forEach { it.delete() }
         File(work, "preview.wav").delete()
     }
 
@@ -805,14 +885,17 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
         o.put("plan", plan)
         val b = base()
         if (kind == "extend" && b != null) {
-            val a = b.optInt("cut_frame")
+            // The section starts at the even frame acemusic cut at (server._job_extend); an
+            // extension's section ends no earlier.
+            val a = b.optInt("frame")
             val n = b.optInt("source_frames")
+            val end = b.optInt("end_frame", n).let { if (extending) maxOf(a, it) else it }
             val frames = result.optInt("token_frames")
             o.put("section", JSONObject()
-                .put("start_frame", a).put("end_frame", n)
-                .put("start_seconds", a / FRAME_RATE.toDouble()).put("end_seconds", n / FRAME_RATE.toDouble())
+                .put("start_frame", a).put("end_frame", end)
+                .put("start_seconds", a / FRAME_RATE.toDouble()).put("end_seconds", end / FRAME_RATE.toDouble())
                 .put("source_frames", n).put("new_frames", maxOf(0, frames - a))
-                .put("add_seconds", JSONObject.NULL))
+                .put("add_seconds", extend.opt("add_seconds") ?: JSONObject.NULL))
             o.put("seam", JSONObject().put("seam_sample", a.toLong() * SAMPLES_PER_FRAME).put("crossfade_samples", 0).put("used", "retake"))
         }
     }
@@ -869,12 +952,25 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
                     val meta = JSONObject(Npy.readFromNpz(npz, "metadata").unicode())
                     val st = meta.optJSONObject("state") ?: return null
                     val state = LmState.fromJson(st)
+                    state.musicReason = musicReasonOf(File(ace, "events.jsonl"))
                     val range = st.optJSONArray("music_id_range")
                     return SourceSession(meta.getJSONObject("options"), state,
                         { Npy.readFromNpz(npz, "latent").floats() }, File(ace, "audio.f32"),
                         range?.optInt(0) ?: musicFirstOf(state))
                 }
                 return null
+            }
+
+            /** Why the desktop session's music stage last ended ("stop", "length"), if it did. */
+            fun musicReasonOf(events: File): String? {
+                if (!events.isFile) return null
+                var reason: String? = null
+                events.forEachLine { line ->
+                    if ("\"stage_end\"" !in line) return@forEachLine
+                    val e = runCatching { JSONObject(line) }.getOrNull() ?: return@forEachLine
+                    if (e.optString("event") == "stage_end" && e.optString("stage") == "music") reason = e.optNullString("reason")
+                }
+                return reason
             }
 
             /** The first music-token id: ids minus the codes they carry agree on it. */
@@ -894,6 +990,57 @@ class AceJob(val dir: File, private val song: JSONObject, private val environmen
         const val SAMPLES_PER_FRAME = TimelineConst.SAMPLES_PER_FRAME
 
         private fun round2(v: Double) = Math.round(v * 100) / 100.0
+
+        /** An extension of a song the model ended itself starts this far before the end (4 s). */
+        const val BACK_OFF_FRAMES = 100
+
+        /** Python's round(x, 2): the exact binary value, half to even. */
+        fun pyRound2(x: Double): Double = java.math.BigDecimal(x).setScale(2, java.math.RoundingMode.HALF_EVEN).toDouble()
+
+        /** common.section_frames' end: the picked section's last frame, the song's end for none. */
+        fun sectionEndFrame(endSeconds: Double?, n: Int): Int =
+            if (endSeconds == null || endSeconds < 0) n else Math.rint(endSeconds * FRAME_RATE).toLong().coerceIn(0L, n.toLong()).toInt()
+
+        /**
+         * Where an extension goes on: at [end], except that a song the model ended itself would
+         * only be ended again there, so it goes back to 4 s before its end and plays those
+         * seconds again on the way into the new part.
+         */
+        fun extensionCut(end: Int, frames: Int, endedByStop: Boolean): Int =
+            if (endedByStop && end > frames - BACK_OFF_FRAMES) maxOf(0, frames - BACK_OFF_FRAMES) else end
+
+        /**
+         * The extension's words: [given] (the song's words with any new verses). Words the song
+         * has already sung would make the model end it again, so with no new verses the new
+         * part is an instrumental section.
+         */
+        fun extensionLyrics(old: String, given: String): String {
+            val words = old.pyStrip()
+            return if (words.isNotEmpty() && words != "[Instrumental]" && given.pyStrip() == words) "$words\n\n[Instrumental]\n" else given
+        }
+
+        /**
+         * The section the extension starts with: the first tag in the words the song had not yet
+         * reached ([before] are its words before the extension), lowercased; "" for none.
+         */
+        fun nextSection(lyrics: String, before: String): String {
+            val old = before.pyStrip()
+            val added = if (old.isNotEmpty() && lyrics.startsWith(old)) lyrics.substring(old.length) else ""
+            return Regex("\\[([A-Za-z][A-Za-z \\-]*)").find(added)?.groupValues?.get(1)?.pyStrip()?.lowercase() ?: ""
+        }
+
+        /** The written score with its next section opened: "% chorus 2" for the model to fill. */
+        fun continuedScore(decoded: String, section: String): String {
+            var written = decoded.substringBefore("</abc>")
+            if (!written.endsWith("\n")) written += "\n"
+            return written + "% " + (if (section.isNotEmpty()) "$section\n" else "")
+        }
+
+        fun scorePrefixText(chat: String, plan: String): String = chat + plan + "\n<abc>\n"
+
+        /** The music stage's prompt: the score (without its closing tag) closed, or none. */
+        fun musicPrefixText(chat: String, plan: String, score: String?): String =
+            chat + plan + if (!score.isNullOrEmpty()) "\n<abc>\n" + score + "</abc>\n\n" else "\n\n"
 
         fun readTokens(f: File): List<Int> = f.readText().replace("\n", ",").split(",").map { it.trim() }.filter { it.isNotEmpty() }.map { it.toInt() }
 

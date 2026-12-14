@@ -341,7 +341,7 @@ class _Actions extends StatelessWidget {
             semantic: song.liked ? 'Unlike' : 'Like'),
       act(Glyph.rename, 'Rename', onRename),
       if (song.hasAudio) act(Platform.isAndroid ? Glyph.share : Glyph.share, Platform.isAndroid ? 'Share' : 'Export', () => _export(context, v, song)),
-      if (v.canExtend(song)) act(Glyph.extend, v.redoes(song) ? 'Redo from' : 'Extend', () => openExtend(context, song)),
+      if (v.canExtend(song)) act(Glyph.extend, v.redoes(song) ? 'Redo from' : (v.alsoRedoes(song) ? 'Extend · redo' : 'Extend'), () => openExtend(context, song)),
       if (song.style.isNotEmpty || song.lyrics.isNotEmpty) act(Glyph.reuse, 'Reuse', () => reuseSong(context, song)),
       if (v.canRerender(song)) act(Glyph.rerender, 'Re-render', () => showRerenderSheet(context, v, song)),
       if (song.resumable) act(Glyph.rerender, 'Resume', () => v.resume(song)),

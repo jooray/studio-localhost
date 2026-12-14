@@ -33,6 +33,8 @@ FRAME_RATE = 25
 SAMPLE_RATE = 48000
 MAX_SECONDS = 600
 SESSION = "ace"
+# An extension of a song the model ended itself starts this far before the end (4 s).
+BACK_OFF_FRAMES = 100
 # Quality presets map to DiT steps of the AB3 sampler: 15 steps (16 model evaluations) is the
 # evaluated recipe; fewer render faster from the same music tokens.
 DEFAULT_STEPS = 15
@@ -385,26 +387,134 @@ class AceBackend(Backend):
         seconds, _ = self._run(session, cancel, bits, frames)
         return self._result(session, args, seconds, {"rerender_of": str(source["dir"])})
 
+    def _tokenizer(self):
+        """The language model's own tokenizer (the prompt of an extension is written anew)."""
+        if getattr(self, "_tok", None) is None:
+            from transformers import AutoTokenizer
+            self._tok = AutoTokenizer.from_pretrained(str(self.models_dir / "lm"), local_files_only=True)
+        return self._tok
+
+    def _encode(self, text):
+        return self._tokenizer().encode(text, add_special_tokens=False)
+
+    @staticmethod
+    def _chat(options, abc):
+        from acemusic.lm import contract
+        user = contract.prepare_user_prompt(options["caption"], options["lyrics"])
+        return contract.build_chat_prompt(user + f"\n\n# Reference\nnone\nuse_abc: {str(bool(abc)).lower()}")
+
+    @staticmethod
+    def _next_section(lyrics, before):
+        """The section the extension starts with: the first tag in the words that the song had not
+        yet reached (its lyrics before the extension are `before["lyrics"]`), or none."""
+        import re
+        old = (before.get("lyrics") or "").strip()
+        added = lyrics[len(old):] if old and lyrics.startswith(old) else ""
+        m = re.search(r"\[([A-Za-z][A-Za-z \-]*)", added)
+        return (m.group(1).strip().lower() + "\n") if m else ""
+
+    def _lengthen(self, branch, total, args, work, bits, cancel):
+        """Turn a retake at the song's end into an extension: the plan gets the longer length (and
+        the words their new verses), the model's score is written on from where it ended, and the
+        language model then goes on from the song's last music token."""
+        import shutil
+        from acemusic.lm import contract
+        from acemusic.options import validate_options
+        Session = _session_class()
+        o = dict(branch.options)
+        if not args.get("instrumental") and isinstance(args.get("lyrics"), str) and args["lyrics"].strip():
+            o["lyrics"] = args["lyrics"]
+        old_words = (branch.options.get("lyrics") or "").strip()
+        if old_words and o["lyrics"].strip() == old_words and old_words != "[Instrumental]":
+            # Words the song has already sung would make the model end it again: with no new
+            # verses the new part is an instrumental section (measured: +1 s of 15 without it).
+            o["lyrics"] = old_words + "\n\n[Instrumental]\n"
+        o["duration"] = total
+        if o.get("max_duration") is not None and o["max_duration"] < total:
+            o["max_duration"] = None
+        branch.options = validate_options(o)
+        o = branch.options
+        st = branch.state
+        plan = contract.replace_cot_duration(st["plan"], total, units_per_second=1)
+        meta = contract.parse_cot_metadata(plan)
+        score = st.get("abc")
+        chat = self._chat(o, score)
+        before = dict(st.get("condition") or {})
+        condition = dict(before)
+        condition.update(duration_seconds=total, lyrics=o["lyrics"])
+        if score:
+            # The score first: written on from its last bar under the longer plan (score only).
+            tok = self._tokenizer()
+            written = tok.decode(st.get("abc_tokens") or self._encode(score + "</abc>"), skip_special_tokens=False)
+            written = written.split("</abc>", 1)[0]
+            # A finished score would only be closed again: open the next section for the model,
+            # named after the first new tag of the words ("[Chorus]" -> "% chorus").
+            if not written.endswith("\n"):
+                written += "\n"
+            written += "% " + self._next_section(o["lyrics"], before)
+            if (work / "ace-score").exists():
+                shutil.rmtree(work / "ace-score")
+            scoring = Session(work, validate_options({**o, "music": False}), "ace-score")
+            scoring.state = {"stage": "abc", "prefix": self._encode(chat + plan + "\n<abc>\n"),
+                             "ids": self._encode(written), "music_tokens": [], "plan": plan, "metadata": meta,
+                             "condition": condition}
+            scoring.save()
+            self.progress("plan", "Writing the score on")
+            self._run(scoring, cancel, bits, 0)
+            score = scoring.state.get("abc") or score
+            st["abc"] = score
+            st["abc_prompt_ids"] = scoring.state.get("abc_prompt_ids")
+            st["abc_tokens"] = scoring.state.get("abc_tokens")
+        suffix = ("\n<abc>\n" + score + "</abc>\n\n") if score else "\n\n"
+        st.update(stage="music", prefix=self._encode(chat + plan + suffix), plan=plan, metadata=meta,
+                  condition=condition)
+        st.pop("lm_complete", None)
+        branch.emit("plan", text=plan)
+        branch.emit("metadata", metadata=meta, condition=condition)
+        branch.save()
+
     def continue_song(self, source, a, b, args, cancel):
-        """acemusic's retake: keep the song up to frame `a` and write the rest again."""
+        """Redo (acemusic's retake): keep the song up to frame `a` and write the rest again.
+        Extend: keep the whole song and go on for `add_seconds` more, under a longer plan."""
         work = Path(self.work_dir)  # the server sets it to the new song's work/ folder
         work.mkdir(parents=True, exist_ok=True)
         bits = self._bits_for(args)
         src = self._source_session(source["dir"])
         if src is None:
-            raise FileNotFoundError("Redo from here needs the song's ACE Music session (work/ace)")
-        if (work / SESSION).exists():
-            import shutil
-            shutil.rmtree(work / SESSION)
+            raise FileNotFoundError("This needs the song's ACE Music session (work/ace)")
+        for name in (SESSION, "ace-score"):
+            if (work / name).exists():
+                import shutil
+                shutil.rmtree(work / name)
         src.backend = None
         seed = int(args.get("seed") or src.options.get("seed") or 0)
+        frames_before = len((src.state or {}).get("music_tokens") or ())
+        extend = not args.get("redo")
+        if extend:
+            # Go on from the end of the picked section (the song's end by default). A song the
+            # model ended itself would only be ended again there: go back to 4 s before its end,
+            # and play those seconds again on the way into the new part.
+            a = min(frames_before, b if args.get("section_end") is not None else frames_before)
+            ends = [e for e in src.events if e.get("event") == "stage_end" and e.get("stage") == "music"]
+            if ends and ends[-1].get("reason") == "stop" and a > frames_before - BACK_OFF_FRAMES:
+                a = max(0, frames_before - BACK_OFF_FRAMES)
+            add = float(args.get("add_seconds") or 30)
+            total = min(MAX_SECONDS, round(a / FRAME_RATE + add, 2))
+            if total <= a / FRAME_RATE + 1:
+                raise ValueError("This song is already as long as ACE Music songs can be (10 minutes)")
         branch = src.fork(work, seed, a / FRAME_RATE)
         branch.backend = self
         if args.get("steps"):
             branch.options["steps"] = int(args["steps"])
+        if extend:
+            self._lengthen(branch, total, args, work, bits, cancel)
         frames = int(((branch.state or {}).get("condition") or {}).get("duration_seconds", 180) * FRAME_RATE)
         seconds, _ = self._run(branch, cancel, bits, frames)
-        result = self._result(branch, args, seconds, {"retake_of": str(source["dir"]),
+        result = self._result(branch, args, seconds, {("extend_of" if extend else "retake_of"): str(source["dir"]),
                                                      "cut_seconds": a / FRAME_RATE})
-        result["new_frames"] = max(0, len(result["codes"]) - a)
+        result["cut_frame"] = a // 2 * 2  # acemusic cuts at an even frame
+        result["new_frames"] = max(0, len(result["codes"]) - result["cut_frame"])
+        if extend and result["new_frames"] < FRAME_RATE:
+            raise RuntimeError("ACE Music ended the song where the extension should start. "
+                               "Pick an earlier point to continue from.")
         return result

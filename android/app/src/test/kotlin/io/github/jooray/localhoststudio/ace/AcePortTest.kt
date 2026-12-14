@@ -265,4 +265,58 @@ class AcePortTest {
         assertEquals("120.0", Py.str(120.0))
         assertEquals("1e-05", Py.str(1e-5))
     }
+
+    // ------------------------------------------------------------------ extension (engine.py continue_song, _lengthen)
+
+    @Test fun extensionStartsWithTheFirstNewSection() {
+        val old = "[Verse]\nMorning light across the hill\nThe kettle sings"
+        // The tag name stops at its first digit, as on the desktop.
+        assertEquals("chorus", AceJob.nextSection("$old\n\n[Chorus 2]\nRun home\n[Bridge]", old))
+        assertEquals("pre-chorus", AceJob.nextSection("$old\n[Pre-Chorus]\nla", "  $old\n"))
+        // Tags the song had already reached do not count; a tag must start with a letter.
+        assertEquals("", AceJob.nextSection("$old\nmore words, no tag", old))
+        assertEquals("outro", AceJob.nextSection("$old\n[00:12][Outro]", old))
+        assertEquals("", AceJob.nextSection("[Chorus]\nother words", old))
+        assertEquals("", AceJob.nextSection("[Chorus]\nwords", ""))
+    }
+
+    @Test fun extensionWithoutNewWordsIsInstrumental() {
+        val old = "[Verse]\nMorning light"
+        assertEquals("$old\n\n[Instrumental]\n", AceJob.extensionLyrics("  $old\n", old))
+        assertEquals("$old\n\n[Instrumental]\n", AceJob.extensionLyrics(old, "$old\n\n"))
+        assertEquals("$old\n[Chorus]\nla", AceJob.extensionLyrics(old, "$old\n[Chorus]\nla"))
+        assertEquals("", AceJob.extensionLyrics("", ""))
+        assertEquals("[Instrumental]", AceJob.extensionLyrics("[Instrumental]", "[Instrumental]"))
+        // The forced section then names the score's next part.
+        val lyrics = AceJob.Options.build("Folk", AceJob.extensionLyrics(old, old), 20.0, null, false, null, null, null, null, 1, 8).lyrics
+        assertEquals("$old\n\n[Instrumental]", lyrics)
+        assertEquals("instrumental", AceJob.nextSection(lyrics, old))
+    }
+
+    @Test fun extensionBacksOffFromTheModelsOwnEnd() {
+        assertEquals(300, AceJob.extensionCut(300, 300, endedByStop = false))
+        assertEquals(200, AceJob.extensionCut(300, 300, endedByStop = true))
+        assertEquals(200, AceJob.extensionCut(250, 300, endedByStop = true))
+        assertEquals(200, AceJob.extensionCut(200, 300, endedByStop = true))
+        assertEquals(150, AceJob.extensionCut(150, 300, endedByStop = true))
+        assertEquals(0, AceJob.extensionCut(60, 60, endedByStop = true))
+        assertEquals(300, AceJob.sectionEndFrame(null, 300))
+        assertEquals(250, AceJob.sectionEndFrame(10.0, 300))
+        assertEquals(300, AceJob.sectionEndFrame(13.0, 300))
+        assertEquals(12.34, AceJob.pyRound2(150 / 25.0 + 6.335), 0.0)
+        assertEquals(20.0, AceJob.pyRound2(300 / 25.0 + 8), 0.0)
+    }
+
+    @Test fun extensionPromptsAndScore() {
+        val chat = Contract.chatPrompt("Folk", "[Verse]\nla\n\n[Chorus]\nlo", true)
+        val plan = "<think>\nbpm: 81\nduration: 20\n</think>"
+        assertEquals(chat + plan + "\n<abc>\n", AceJob.scorePrefixText(chat, plan))
+        // The same text as the music prompt after a score the model wrote itself.
+        val score = "X:1\nK:C\n|C D E F|\n"
+        assertEquals(chat + plan + "\n<abc>\n" + score + "</abc>" + "\n\n", AceJob.musicPrefixText(chat, plan, score))
+        assertEquals(chat + plan + "\n\n", AceJob.musicPrefixText(chat, plan, null))
+        assertEquals(chat + plan + "\n\n", AceJob.musicPrefixText(chat, plan, ""))
+        assertEquals("X:1\nK:C\n|C D E F|\n% chorus\n", AceJob.continuedScore("X:1\nK:C\n|C D E F|\n</abc>", "chorus"))
+        assertEquals("X:1\nK:C\n|C D E F|\n% ", AceJob.continuedScore("X:1\nK:C\n|C D E F|</abc>\n\n", ""))
+    }
 }

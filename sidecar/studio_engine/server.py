@@ -308,6 +308,9 @@ def _job_extend(backend, msg, cancel):
     samples_per_frame = backend.sample_rate // fr
     if getattr(backend, "full_timeline", False):
         # The backend kept the song up to the cut itself (ACE's retake): its result is the song.
+        # An extension cuts at the song's end, whatever section was picked.
+        a = int(result.get("cut_frame", a))
+        b = max(a, b) if not msg.get("redo") else b
         section = {"start_frame": a, "end_frame": b, "start_seconds": a / fr, "end_seconds": b / fr,
                    "source_frames": n, "new_frames": result.get("new_frames"), "add_seconds": msg.get("add_seconds")}
         saved = _save(backend, out, result, keep_latents=False)

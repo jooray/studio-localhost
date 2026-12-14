@@ -11,7 +11,7 @@ import 'studio.dart';
 
 /// Headless end-to-end check through the real app path (JobQueue -> engine -> song folder):
 /// `STUDIO_SELFTEST=<report dir>` generates a short song at 8 steps, extends it by 15 s (a model
-/// that redoes instead, ACE Music: redoes it from 10 s before the end) and writes selftest.json.
+/// that also redoes, ACE Music, then redoes it from 10 s before the end) and writes selftest.json.
 /// `STUDIO_SELFTEST_ALSO=<model id>` then records a short song of another model, so the queue has
 /// to switch engines. STUDIO_SELFTEST_QUIT=1 exits afterwards.
 Future<void> runSelfTest(String reportDir, Studio studio, JobQueue q, Library lib) async {
@@ -51,7 +51,8 @@ Future<void> runSelfTest(String reportDir, Studio studio, JobQueue q, Library li
   try {
     await Future.delayed(const Duration(seconds: 2));
     final precision = studio.engineDescriptor?.precisions.isNotEmpty == true ? '8bit' : null;
-    final redo = studio.model?.features.redoFrom ?? false;
+    final features = studio.model?.features;
+    final redo = (features?.redoFrom ?? false) && !(features?.extend ?? true);
     final g = await wait(
         await q.submit('Selftest song', {
           'kind': 'generate',
@@ -95,6 +96,20 @@ Future<void> runSelfTest(String reportDir, Studio studio, JobQueue q, Library li
         'extend');
     report['extend'] = summary(e);
     report['ok'] = e.status == SongStatus.done;
+    if (report['ok'] == true && (features?.redoFrom ?? false) && !redo) {
+      // A model that does both (ACE Music): also redo the first song from 10 s before its end.
+      final r = await wait(
+          await q.submit('Selftest song (redone)', {
+            'kind': 'extend',
+            'parent': g.id,
+            'source_dir': g.dir,
+            'params': {'style': style, 'lyrics': lyrics, 'mode': 'off', 'seed': 2029, 'steps': 8, 'precision': ?precision},
+            'extend': {'section_start': (secs - 10).clamp(0, secs), 'section_end': null, 'section_seconds': 10, 'redo': true},
+          }),
+          'redo');
+      report['redo'] = summary(r);
+      report['ok'] = r.status == SongStatus.done;
+    }
     final also = studio.registry.byId(Platform.environment['STUDIO_SELFTEST_ALSO']);
     if (also != null && report['ok'] == true) {
       final ctx = studio.context(model: also);

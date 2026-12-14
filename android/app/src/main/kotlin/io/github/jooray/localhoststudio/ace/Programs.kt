@@ -276,8 +276,9 @@ class AudioProgram(
     fun dit(musicTokens: IntArray, reference: FloatArray, seed: Long, redo: Int, steps: Int, sampler: String = "ab3", fullContext: Boolean = false): DitResult {
         Npy.writeInts(File(folder, "music_tokens.npy"), musicTokens)
         Npy.writeFloats(File(folder, "reference.npy"), reference, intArrayOf(reference.size / 128, 128))
-        val answer = ask("dit music_tokens.npy prompt.npy lyric.npy reference.npy latent.npy $seed $redo $steps $sampler ${if (fullContext) 1 else 0}")
-        val latent = Npy.read(File(folder, "latent.npy")).floats()
+        // Not latent.npy: that name is the song's whole latent timeline in the same folder.
+        val answer = ask("dit music_tokens.npy prompt.npy lyric.npy reference.npy window_latent.npy $seed $redo $steps $sampler ${if (fullContext) 1 else 0}")
+        val latent = Npy.read(File(folder, "window_latent.npy")).floats()
         return DitResult(latent, answer[0].toInt(), answer[3].toDouble())
     }
 

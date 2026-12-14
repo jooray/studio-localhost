@@ -18,7 +18,9 @@ import kotlin.math.sqrt
  * both programs) and ACE_GGUF_DIR (lm-Q4_K_M.gguf, dit-Q8_0.gguf, decoder.gguf) are set.
  * ACE_E2E_OUT is the scratch folder; with ACE_REF_DIR (the Python reference run of the same
  * song, see ref.py in the port's notes) the plan and music tokens must match exactly and the
- * audio is compared by SNR.
+ * audio is compared by SNR. ACE_REF_EXTEND is the folder of the Python reference extensions
+ * (ref_extend.py in the port's notes): refa (a score song the model ended itself) and refb
+ * (the plan-off song above, extended from its end).
  */
 @FixMethodOrder(MethodSorters.NAME_ASCENDING)
 class AceEndToEndTest {
@@ -26,6 +28,7 @@ class AceEndToEndTest {
     private val gguf = System.getenv("ACE_GGUF_DIR")
     private val out = File(System.getenv("ACE_E2E_OUT") ?: (System.getProperty("java.io.tmpdir") + "/ace-e2e"))
     private val ref = System.getenv("ACE_REF_DIR")?.let(::File)
+    private val refExtend = System.getenv("ACE_REF_EXTEND")?.let(::File)
 
     private fun environment() = AceEnvironment("$cpp/acemusic-lm", "$cpp/acemusic-audio", threads = 0, lmContext = LmProgram.DEFAULT_CONTEXT)
 
@@ -178,5 +181,92 @@ class AceEndToEndTest {
             assertEquals("music tokens after the cut", AceJob.readTokens(File(r, "tokens.csv")), tokens)
             compareAudio("redo", File(dir, "work/ace/pcm.f32"), File(r, "audio.f32"))
         }
+    }
+
+    private fun extendSong(source: File, lyrics: String, seed: Long, add: Int) = song("extend", JSONObject()
+        .put("style", "Warm acoustic folk, gentle guitar, male vocal").put("lyrics", lyrics)
+        .put("seed", seed).put("steps", 8)) {
+        it.put("source_dir", source.path)
+        it.put("extend", JSONObject().put("section_start", 2.0).put("section_end", JSONObject.NULL).put("add_seconds", add))
+    }
+
+    /** The extension against ref_extend.py's: plan, score, music tokens, audio, cut and length. */
+    private fun compareExtension(dir: File, source: File, result: JSONObject, r: File) {
+        val info = JSONObject(File(r, "info.json").readText())
+        val a = info.getInt("cut_frame")
+        val tokens = AceJob.readTokens(File(dir, "tokens.csv"))
+        val request = JSONObject(File(dir, "work/request.json").readText())
+        val section = result.getJSONObject("section")
+        println("  section $section seam ${result.getJSONObject("seam")}, ${tokens.size} frames (Python ${info.getInt("frames_before")} -> cut ${info.getInt("a")}, total ${info.getDouble("total")} s)")
+        assertEquals("cut", a, section.getInt("start_frame"))
+        assertEquals("the song up to the cut stays", AceJob.readTokens(File(source, "tokens.csv")).subList(0, a), tokens.subList(0, a))
+        assertEquals("seam", a.toLong() * 1920, result.getJSONObject("seam").getLong("seam_sample"))
+        assertEquals("new frames", info.getInt("new_frames"), section.getInt("new_frames"))
+        assertEquals("plan", File(r, "plan.txt").readText(), request.getString("plan"))
+        assertEquals("lyrics", info.getString("lyrics").trim(), request.getString("lyrics"))
+        val condition = JSONObject(File(r, "condition.json").readText())
+        val mine = request.getJSONObject("condition")
+        for (k in condition.keys()) {
+            val (theirs, ours) = condition.get(k) to mine.get(k)
+            if (theirs is Number && ours is Number) assertEquals("condition $k", theirs.toDouble(), ours.toDouble(), 0.0)
+            else assertEquals("condition $k", theirs.toString(), ours.toString())
+        }
+        val score = File(r, "score.abc").readText()
+        val myScore = File(dir, "score.abc").takeIf { it.isFile }?.readText() ?: ""
+        if (score.isNotEmpty()) println("  score written on from: ...${info.getString("written").takeLast(60).replace("\n", "|")} -> ${score.length} chars")
+        assertEquals("score", score, myScore)
+        assertEquals("music tokens", AceJob.readTokens(File(r, "tokens.csv")), tokens)
+        compareAudio("extend", File(dir, "work/ace/pcm.f32"), File(r, "audio.f32"))
+    }
+
+    @Test fun d_extendPlanOffMatchesPython() {
+        assumePrograms()
+        assumeTrue("needs the generated song", File(out, "gen/work/ace/latent.npy").isFile)
+        val dir = File(out, "extend-b").apply { deleteRecursively() }
+        val lyrics = "[Verse]\nMorning light across the hill\nThe kettle sings, the house is still\n\n[Chorus]\nCome home, come home\nThe road is long"
+        val (outcome, result) = run(dir, extendSong(File(out, "gen"), lyrics, 11, 8))
+        assertEquals(AceJob.Outcome.DONE, outcome)
+        assertTrue("an extension", JSONObject(File(dir, "work/request.json").readText()).has("extend_of"))
+        refExtend?.let { compareExtension(dir, File(out, "gen"), result, File(it, "refb/ext-out")) }
+    }
+
+    private val scoreLyrics = "[Verse]\nMorning light across the hill\n\n[Outro]"
+
+    /** A score song of the model's own length, which it ends itself (34.2 s with this seed). */
+    @Test fun ea_scoreSongMatchesPython() {
+        assumePrograms()
+        val dir = File(out, "gen-score").apply { deleteRecursively() }
+        val p = params(1).put("lyrics", scoreLyrics).put("mode", "score").apply { remove("max_seconds") }
+        val (outcome, _) = run(dir, song("generate", p))
+        assertEquals(AceJob.Outcome.DONE, outcome)
+        val st = AceJob.LmState.fromJson(JSONObject(File(dir, "work/ace/lm.json").readText()))
+        println("  ${st.musicTokens.size} frames, music ended by ${st.musicReason}")
+        refExtend?.let {
+            val r = File(it, "refa-src/srca-out")
+            assertEquals("plan", File(r, "plan.txt").readText(), st.plan)
+            assertEquals("score", File(r, "score.abc").readText(), File(dir, "score.abc").readText())
+            assertEquals("music tokens", AceJob.readTokens(File(r, "tokens.csv")), st.musicTokens)
+            assertEquals("stop", st.musicReason)
+            compareAudio("score song", File(dir, "work/ace/pcm.f32"), File(r, "audio.f32"))
+        }
+    }
+
+    /** Extended from 4 s before the end the model chose, the score written on first. */
+    @Test fun eb_extendScoreSongMatchesPython() {
+        assumePrograms()
+        assumeTrue("needs the score song", File(out, "gen-score/work/ace/latent.npy").isFile)
+        val dir = File(out, "extend-a").apply { deleteRecursively() }
+        val (outcome, result) = run(dir, extendSong(File(out, "gen-score"), "$scoreLyrics\n\n[Chorus]\nCome home, come home", 11, 8))
+        assertEquals(AceJob.Outcome.DONE, outcome)
+        val n = AceJob.readTokens(File(out, "gen-score/tokens.csv")).size
+        assertEquals("backed off 4 s and cut at an even frame", (n - 100) / 2 * 2, result.getJSONObject("section").getInt("start_frame"))
+        assertEquals(n, result.getJSONObject("section").getInt("end_frame"))
+        refExtend?.let { compareExtension(dir, File(out, "gen-score"), result, File(it, "refa/ext-out")) }
+    }
+
+    @Test fun f_desktopSessionsKeepTheirStopReason() {
+        assumeTrue("needs the Python reference", ref != null)
+        assertEquals("length", AceJob.SourceSession.musicReasonOf(File(ref, "gen/events.jsonl")))
+        refExtend?.let { assertEquals("stop", AceJob.SourceSession.musicReasonOf(File(it, "refa-src/srca/events.jsonl"))) }
     }
 }

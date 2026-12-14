@@ -103,6 +103,16 @@ class _ExtendForm extends StatelessWidget {
     final remaining = (f.model?.limits.maxSeconds ?? 360) - f.sectionStart - f.sectionLength;
     final adds = [15.0, 30.0, 60.0, 120.0].where((a) => a <= remaining).toList();
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (f.canRedo && f.canExtend) ...[
+        ChoiceRow<bool>(
+          label: 'Do',
+          values: const [false, true],
+          selected: redo,
+          text: (v) => v ? 'redo' : 'extend',
+          onSelect: f.setRedo,
+        ),
+        const SizedBox(height: 10),
+      ],
       Etched(redo ? 'Redo from' : 'Continue from', size: 12, color: Sleeve.inkMute),
       const SizedBox(height: 10),
       _Timeline(f, rms: env?.resample(160).rms),
@@ -132,7 +142,7 @@ class _ExtendForm extends StatelessWidget {
       if (!redo)
         ChoiceRow<double>(
           label: 'Add',
-          values: [...adds, -1],
+          values: [...adds, if (!f.wholeSong) -1],
           selected: f.natural ? -1 : f.add,
           text: (v) => v < 0 ? 'to end' : '+${v.round()}s',
           onSelect: (v) => f.update(() {
@@ -156,6 +166,21 @@ class _ExtendForm extends StatelessWidget {
             'The song up to the cut stays as it is. From there it is played again with a new seed, to the end of its '
             'plan: the same style, words and score.',
             style: SleeveType.body(u, color: Sleeve.inkSoft).copyWith(fontSize: 14, height: 1.4)),
+        const SizedBox(height: 14),
+      ] else if (f.wholeSong) ...[
+        const SizedBox(height: 14),
+        Text(
+            'The song goes on from the end of the section, in its own style. Its words are below: add the verses '
+            'for the new part at the end; without new verses the new part is instrumental. A song that ended on its '
+            'own goes on from 4 s before its end.',
+            style: SleeveType.body(u, color: Sleeve.inkSoft).copyWith(fontSize: 14, height: 1.4)),
+        const SizedBox(height: 14),
+        Etched('Words of the whole song', size: 12, color: Sleeve.inkMute),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 200,
+          child: SleeveField(controller: f.lyrics, style: SleeveType.body(u).copyWith(fontSize: 18, height: 1.3), expands: true, semanticLabel: 'Lyrics'),
+        ),
         const SizedBox(height: 14),
       ] else ...[
         const SizedBox(height: 18),
