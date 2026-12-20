@@ -130,23 +130,34 @@ STUDIO_MLX_ENGINE_DIR=/path/to/mlx-Yue python tools/e2e.py /path/to/mlx-Yue/.ven
 python tools/e2e_ace.py /path/to/acemusic/.venv/bin/python /tmp/e2e-ace /path/to/models/ace-music-v1-flash/mlx
 ```
 
-## Command line (ACE Music on Apple Silicon)
+## Command line
 
-`sidecar/tools/ace-gen` makes songs with the same engine as the Mac app, without the app. It uses
-the engine and weights the app's model setup installed (or `--engine-dir`, `--models-dir`); the
-model loads once per batch.
+`sidecar/tools/studio-gen` makes songs with the same engines as the desktop app, without the app. It
+needs a checkout of this repository and Python 3, and uses the engines and weights the app's model
+setup installed. On a Mac the model loads once per batch.
 
 ```sh
-sidecar/tools/ace-gen --prompt "chiptune exploration theme, bright square leads" --seconds 90 --instrumental --out theme.wav
-sidecar/tools/ace-gen --batch tracks.jsonl --out-dir music/   # one JSON per line: prompt, seconds, instrumental, seed, out, ...
+sidecar/tools/studio-gen --list                               # the models, and which are installed
+sidecar/tools/studio-gen --prompt "doom jazz, female vocal" --lyrics-file moon.txt --out moon.flac
+sidecar/tools/studio-gen --model ace --prompt "chiptune exploration theme, bright square leads" --seconds 90 --instrumental --out theme.wav
+sidecar/tools/studio-gen --batch tracks.jsonl --out-dir music/   # one JSON per line: prompt, lyrics, seconds, instrumental, seed, out, ...
 ```
 
-Output by extension: `.wav` (24-bit), `.flac`, or `.mp3` / `.opus` / `.ogg` / `.m4a` through ffmpeg.
-Options: `--lyrics` / `--lyrics-file`, `--seed`, `--steps 8|15`, `--bpm`, `--key "A minor"`,
-`--plan score|off`, `--precision 4bit|8bit|bf16`, `--keep` (the song folder beside the file).
-Existing outputs are skipped, so a stopped batch can be started again. Measured on an M2 Max: a
-60 s instrumental in about 100 s at 15 steps. Songs are under the ACE Music v1 Flash Community
-License Agreement; credit ACE Music (https://acemusic.ai).
+| `--model` | | Steps | Its own options |
+|---|---|---|---|
+| `ftw` (default) | YuE2-RS-FTW-4.6B v2, up to 8 minutes | 8, 32, 64 | `--guidance`, `--plan full`, `melody` or `off` |
+| `yue2` | YuE2-3B, up to 6 minutes, faster | 8, 16, 32 | `--guidance`, `--plan full`, `melody` or `off` |
+| `ace` | ACE Music V1 Flash, up to 10 minutes, Apple Silicon only | 8, 15 | `--bpm`, `--key "A minor"`, `--plan score` or `off` |
+
+`--seconds` is the length ACE Music plans for. The YuE2 models end a song themselves, and `--seconds`
+only cuts it off there. Output by extension: `.wav` (24-bit), `.flac`, or `.mp3` / `.opus` / `.ogg` /
+`.m4a` through ffmpeg. Other options: `--lyrics`, `--seed`, `--steps` (8 is a quick sketch),
+`--precision 8bit` or `bf16` on a Mac (ACE Music also `4bit`), `--keep` (the song folder beside the
+file), `--engine-dir` and `--models-dir`. Existing outputs are skipped, so a stopped batch can be
+started again. `ace-gen`, the older name, is `studio-gen --model ace`.
+
+Every model keeps its own licence (`--list` shows them). Songs made with `ace` are under the ACE Music
+v1 Flash Community License Agreement; credit ACE Music (https://acemusic.ai).
 
 ## Architecture
 

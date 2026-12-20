@@ -1,0 +1,3 @@
+#!/bin/sh
+# studio-gen: songs from the command line with the app's models. See studio_gen.py or: studio-gen --help
+exec python3 "$(dirname "$0")/studio_gen.py" "$@"
