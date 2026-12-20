@@ -133,7 +133,7 @@ void main() {
 
   test('the default model: FTW on computers, YuE2-3B on phones, and never a switch by an update', () {
     const mac = Hardware(os: 'macos', arch: 'arm64', appleSilicon: true, description: '', extra: {'memoryBytes': 34000000000});
-    const smallMac = Hardware(os: 'macos', arch: 'arm64', appleSilicon: true, description: '', extra: {'memoryBytes': 8600000000});
+    const smallMac = Hardware(os: 'macos', arch: 'arm64', appleSilicon: true, description: '', extra: {'memoryBytes': 17179869184});
     const linux = Hardware(os: 'linux', arch: 'x86_64', description: '');
     const phone = Hardware(os: 'android', arch: 'arm64-v8a', description: '', extra: {'memoryBytes': 15500000000});
     String? pick(Hardware hw, [Set<String> accepted = const {}]) =>

@@ -67,7 +67,10 @@ ModelSpec? defaultModel(ModelRegistry registry, Hardware hw, {required bool Func
     if (accepted(m)) return m;
   }
   for (final m in runnable) {
-    if (m.defaultFor.contains(selectEngine(hw, model: m)!.id)) return m;
+    // Only on the engine this hardware prefers: a Mac short of memory for the MLX model could
+    // still run it on yue2.cpp, which is a choice, not a start.
+    final e = selectEngine(hw, model: m)!.id;
+    if (e == enginesFor(hw).firstWhere((x) => x.runs(m)).id && m.defaultFor.contains(e)) return m;
   }
   if (runnable.isNotEmpty) return runnable.first;
   // No model fits the memory: name the first its engines could run, for the setup's message.

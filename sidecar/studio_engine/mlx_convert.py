@@ -17,7 +17,29 @@ import sys
 import time
 from pathlib import Path
 
+from .common import mlx_memory_budget
 from .mlx_setup import MIN_FREE, SetupError, emit, prune, say, sha256_file
+
+
+def gpu():
+    """mlx-Yue's GPU guard, sized for this Mac (the converter opens more of its own with the
+    default budget). Waits while a song that is being made holds the GPU."""
+    from lyra.measure import GPUExecution
+
+    budget = mlx_memory_budget()
+    GPUExecution.__init__.__defaults__ = ("mlx", budget, *GPUExecution.__init__.__defaults__[2:])
+    waiting = False
+    while True:
+        guard = GPUExecution()
+        try:
+            return guard.__enter__(), guard
+        except RuntimeError as error:
+            if "Another Lyra process" not in str(error):
+                raise
+        if not waiting:
+            say("Waiting for the song that is being made")
+            waiting = True
+        time.sleep(3)
 
 
 def convert(repo, root, model_name, keep_source=False):
@@ -28,7 +50,6 @@ def convert(repo, root, model_name, keep_source=False):
         raise SetupError(f"No conversion for {repo}")
     checkpoints.use(repo)
     from lyra.conversion import prepare, verify_conversion
-    from lyra.measure import GPUExecution
 
     source, model, vae, marker = root / "source", root / model_name, root / "vae", root / ".verified.json"
     marker.unlink(missing_ok=True)
@@ -66,8 +87,11 @@ def convert(repo, root, model_name, keep_source=False):
             raise SetupError(f"Not enough disk space to convert: {need / 1e9:.1f} GB needed, {free / 1e9:.1f} GB free")
         prune(source, set(checkpoint["files"]))
         say("Converting for MLX (checks the original weights, then splits and quantizes them)")
-        with GPUExecution(backend="mlx"):
+        _, guard = gpu()
+        try:
             prepare(source, model, precision="8bit")
+        finally:
+            guard.__exit__(None, None, None)
         say("Checking the converted model (hashes every file)")
         manifest = verify_conversion(model)
 

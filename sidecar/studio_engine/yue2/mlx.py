@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from ..backend_base import Backend
-from ..common import Cancelled, use_system_ffmpeg
+from ..common import Cancelled, mlx_memory_budget, use_system_ffmpeg
 from .prompt import (FRAME_RATE, SAMPLE_RATE, continuation_budget, guidance, shape_request,
                      whole_song_frames)
 
@@ -92,7 +92,7 @@ class MLXBackend(Backend):
         self.engine_dir = Path(config.get("engine_dir") or ".").expanduser()
         self.model_dir = Path(config.get("model_dir") or self.engine_dir / "models/mlx-Yue2-3B").expanduser()
         self.vae_dir = Path(config.get("vae_dir") or self.engine_dir / "models/vae").expanduser()
-        self.memory_budget_gib = float(config.get("memory_budget_gib") or 0) or None
+        self.memory_budget_gib = float(config.get("memory_budget_gib") or 0) or mlx_memory_budget()
         self._pipe = None
         self._pipe_key = None
         self._token_totals = {}
@@ -176,10 +176,8 @@ class MLXBackend(Backend):
                 yield _StageProxy(backend, label, total, unit)
 
         self.progress("load", "Loading pipeline")
-        kwargs = {}
-        if self.memory_budget_gib:
-            kwargs["memory_budget_gib"] = self.memory_budget_gib
-        self._pipe = StudioPipeline(self.model_dir, self.vae_dir, precision=precision, progress=True, **kwargs)
+        self._pipe = StudioPipeline(self.model_dir, self.vae_dir, precision=precision, progress=True,
+                                    memory_budget_gib=self.memory_budget_gib)
         self._pipe_key = key
         return self._pipe
 

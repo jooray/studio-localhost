@@ -450,6 +450,9 @@ class ModelSetup extends ChangeNotifier {
     progress = null;
     progressText = 'This takes a few minutes';
     notifyListeners();
+    // An idle engine keeps the GPU for itself; it starts again with the next song.
+    final live = studio.engine;
+    if (live is SidecarEngine && !live.busy) await live.process.stop();
     final src = await SidecarProcess.extractSidecar();
     String? failure;
     final ok = await _run(rt.python(), [
@@ -460,6 +463,11 @@ class ModelSetup extends ChangeNotifier {
       'PYTHONNOUSERSITE': '1',
       'MLX_ENABLE_TF32': '0',
     }, onLine: (line) {
+      if (!line.startsWith('@')) {
+        // What it is doing now, also that it waits for a song that is being made.
+        progressText = line;
+        notifyListeners();
+      }
       if (!line.startsWith('@result ')) return false;
       final r = jsonDecode(line.substring(8)) as Map<String, dynamic>;
       if (r['ok'] != true) failure = r['error'] as String?;

@@ -15,8 +15,8 @@ one in the recording settings; every song keeps the model it was made with:
   to 6 minutes, covers of a recording.
 - [YuE2-RS-FTW-4.6B v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2) by Ruach Studio: YuE2
   grown from 28 to 38 layers and trained further, songs up to 8 minutes. The default on a new
-  install on a Mac or Linux; phones start with the faster YuE2-3B. Slower than YuE2-3B and
-  needs more memory (16 GB on a Mac, 12 GB on a phone, where songs go up to 4 minutes). On a Mac the app downloads the original
+  install on a computer with enough memory; phones start with the faster YuE2-3B. Slower than YuE2-3B and
+  needs more memory (24 GB on a Mac, 12 GB on a phone, where songs go up to 4 minutes). On a Mac the app downloads the original
   weights and converts them to MLX itself.
 - ACE Music V1 Flash by [ACE Music](https://acemusic.ai) (acemusic.ai, TimeDomain, Inc.): songs
   up to 10 minutes with vocals in 30 languages, 48 kHz stereo. It plans the song (tempo, key,

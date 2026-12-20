@@ -138,6 +138,22 @@ class Yue2CppBackend(Backend):
 
     # ------------------------------------------------------------------ process
 
+    @staticmethod
+    def _cache_rows(request):
+        """KV cache rows for a guided song. Guidance keeps two caches, zeroed whole at the start, so
+        they get what composing needs (a longer song is then mixed in more than one chunk). None:
+        the model's whole context, one cache."""
+        semantic = request.get("semantic_sampling")
+        if not semantic or request.get("cfg_scale", 1) == 1:
+            return None
+        frames = int(semantic["max_tokens"])
+        if request.get("duration"):
+            frames = min(frames, int(round(request["duration"] * FRAME_RATE)))
+        score = request.get("abc") or ""
+        score = max(len(score), int(request["abc_sampling"]["max_tokens"])) if request["cot"] != "off" else 0
+        text = len((request["style"] + request["lyrics"]).encode()) + 320
+        return min(24576, -(-(score + text + frames) // 1024) * 1024)
+
     def _run_synth(self, request: dict, work: Path, cancel: threading.Event, totals: dict):
         synth = self._synth()
         if synth is None:
@@ -151,6 +167,8 @@ class Yue2CppBackend(Backend):
                "--tokens", str(work / "tokens.csv"), "--score", str(work / "score.abc")]
         if self.device:
             cmd += ["--device", self.device]
+        if rows := self._cache_rows(request):
+            cmd += ["--max-seq", str(rows)]
         self.progress("load", "Starting yue-synth")
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1,
                                 cwd=str(work), start_new_session=True)
@@ -239,6 +257,9 @@ class Yue2CppBackend(Backend):
         extra = {f"{k}_sampling": dict(sampling[k]) for k in ("abc", "semantic") if sampling.get(k)}
         if (scale := guidance(args)) is not None:
             extra["cfg_scale"] = scale
+        if sampling.get("semantic"):
+            # The longest song of this model; without it yue2.cpp stops at m-a-p's 6 minutes.
+            extra["duration"] = sampling["semantic"]["max_tokens"] / FRAME_RATE
         return {**extra, "style": shaped["style"], "lyrics": shaped["lyrics"], "cot": shaped["cot"],
                 "abc": shaped["abc"] or "", "lm_seed": seed, "seed": seed, "steps": int(args.get("steps") or 32),
                 "output_format": "wav32"}

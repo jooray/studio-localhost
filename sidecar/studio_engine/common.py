@@ -291,3 +291,10 @@ def audio_stats(path) -> dict:
 
 def tmpdir(prefix="studio-") -> Path:
     return Path(tempfile.mkdtemp(prefix=prefix))
+
+
+def mlx_memory_budget():
+    """mlx-Yue's memory budget in GiB for this Mac: it insists on 4 GiB left for the system, and its
+    fixed 16 GiB refuses to start on a Mac with 16 GB."""
+    total = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / (1 << 30)
+    return min(24.0, total - 4)

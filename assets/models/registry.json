@@ -176,7 +176,7 @@
           "engines": ["sidecar-mlx"],
           "kind": "files",
           "convert": "mlx-yue",
-          "requires": {"memory_bytes": 15000000000},
+          "requires": {"memory_bytes": 23000000000},
           "repo": "goldhub/YuE2-RS-FTW-4.6B_v2",
           "revision": "622cbab199a8098dfbb45c912c249de541dfd424",
           "licence_note": "Ruach Studio's original weights, converted to MLX on this Mac; audio decoder YuE2-VAE-RS x3 v2 by Ruach Studio, CC BY-NC 4.0.",
