@@ -28,7 +28,7 @@ import traceback
 from pathlib import Path
 
 from . import common
-from .common import APP_VERSION, Cancelled
+from .common import APP_VERSION, Cancelled, Shown
 
 PROTOCOL_VERSION = 1
 
@@ -177,6 +177,9 @@ class Server:
                 emit("job_done", result=result)
             except Cancelled:
                 emit("job_failed", error="Cancelled", cancelled=True)
+            except Shown as error:
+                traceback.print_exc(file=sys.stderr)
+                emit("job_failed", error=str(error), cancelled=cancel.is_set())
             except BaseException as error:  # noqa: BLE001
                 traceback.print_exc(file=sys.stderr)
                 emit("job_failed", error=f"{type(error).__name__}: {error}", cancelled=cancel.is_set())

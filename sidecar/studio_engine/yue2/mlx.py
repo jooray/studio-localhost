@@ -20,7 +20,7 @@ from pathlib import Path
 import numpy as np
 
 from ..backend_base import Backend
-from ..common import Cancelled, mlx_memory_budget, use_system_ffmpeg
+from ..common import Cancelled, Shown, memory_message, mlx_memory_budget, use_system_ffmpeg, wait_for_memory
 from .prompt import (FRAME_RATE, SAMPLE_RATE, continuation_budget, guidance, shape_request,
                      whole_song_frames)
 
@@ -242,14 +242,16 @@ class MLXBackend(Backend):
         sf.write(tmp, audio.T if audio.ndim == 2 and audio.shape[0] == 2 else audio, SAMPLE_RATE, subtype="PCM_16")
         tmp.replace(work / "preview.flac")
 
-    def _run(self, fn):
+    def _run(self, fn, cancel=None):
+        if cancel is not None:
+            wait_for_memory(self.progress, cancel)
         try:
             return fn()
         except InterruptedError as error:
             raise Cancelled() from error
-        except MemoryError:
+        except MemoryError as error:
             self.unload()
-            raise
+            raise Shown(memory_message(error)) from error
 
     # ------------------------------------------------------------------ jobs
 
@@ -299,7 +301,7 @@ class MLXBackend(Backend):
         return score.read_text(encoding="utf-8")
 
     def generate(self, args, out_dir, cancel):
-        return self._run(lambda: self._generate(args, cancel))
+        return self._run(lambda: self._generate(args, cancel), cancel)
 
     def _generate(self, args, cancel):
         from yue2.protocol import SongRequest
@@ -347,7 +349,7 @@ class MLXBackend(Backend):
         return None, True
 
     def rerender(self, source, args, out_dir, cancel):
-        return self._run(lambda: self._rerender(source, args, cancel))
+        return self._run(lambda: self._rerender(source, args, cancel), cancel)
 
     def _rerender(self, source, args, cancel):
         from yue2.pipeline import SemanticResult
@@ -383,7 +385,7 @@ class MLXBackend(Backend):
                 "truncated": {"abc": False, "semantic": False}}
 
     def continue_song(self, source, a, b, args, cancel):
-        return self._run(lambda: self._continue(source, a, b, args, cancel))
+        return self._run(lambda: self._continue(source, a, b, args, cancel), cancel)
 
     def _continue(self, source, a, b, args, cancel):
         """yue2.cpp pipeline_continue_codes on lyra: the section codes follow the normal prompt

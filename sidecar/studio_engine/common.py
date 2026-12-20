@@ -29,6 +29,58 @@ class Cancelled(Exception):
     pass
 
 
+class Shown(Exception):
+    """An error written for the person: the app shows its message as it is (first line short)."""
+
+
+def memory_pressure() -> int | None:
+    """macOS memory pressure: 1 normal, 2 warning, 4 critical; None where it is not known."""
+    if os.uname().sysname != "Darwin":
+        return None
+    import ctypes
+    import ctypes.util
+    libc = ctypes.CDLL(ctypes.util.find_library("c"), use_errno=True)
+    level, size = ctypes.c_int(), ctypes.c_size_t(ctypes.sizeof(ctypes.c_int))
+    if libc.sysctlbyname(b"kern.memorystatus_vm_pressure_level", ctypes.byref(level), ctypes.byref(size), None, 0):
+        return None
+    return level.value
+
+
+def wait_for_memory(progress, cancel, poll=2.0, calm=3, level=memory_pressure, sleep=None):
+    """Hold a job back while macOS reports memory pressure: mlx-Yue stops a song the moment the
+    pressure is not normal. Goes on after `calm` normal readings in a row; returns the seconds waited."""
+    import time
+    sleep = sleep or time.sleep
+    waited, normal, told = 0.0, 0, False
+    while normal < calm:
+        if cancel.is_set():
+            raise Cancelled()
+        current = level()
+        if current in (None, 1):
+            if not told:
+                return waited
+            normal += 1
+        else:
+            normal = 0
+            if not told:
+                progress("load", "Waiting for free memory")
+                told = True
+        if normal < calm:
+            sleep(poll)
+            waited += poll
+    return waited
+
+
+def memory_message(error: BaseException) -> str:
+    """What to tell the person when mlx-Yue's memory guard stopped a song."""
+    detail = f"{type(error).__name__}: {error}"
+    if "budget" in str(error):
+        return ("This song needs more memory than the engine may use on this Mac. Try a shorter one.\n"
+                f"The engine itself went over its limit. ({detail})")
+    return ("Not enough free memory: other programs are using it. Close some, then retry.\n"
+            f"The song stopped before the Mac would start swapping. ({detail})")
+
+
 def now_iso() -> str:
     return _dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
