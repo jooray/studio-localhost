@@ -164,7 +164,8 @@ class Song {
   /// The recording a cover listens to (its copy in the song folder).
   /// How strongly the style and words pull against the score (classifier-free guidance; 1: off).
   double get styleStrength => (params['cfg_scale'] as num?)?.toDouble() ?? 1.0;
-  bool get guided => (styleStrength - 1).abs() > 1e-6;
+  /// Composes with two branches: a style strength of its own, or the guidance its model asks for.
+  bool get guided => (((params['cfg_scale'] ?? (params['sampling'] as Map?)?['cfg_scale']) as num? ?? 1) - 1).abs() > 1e-6;
 
   /// A cover whose recording was already transcribed (work/cover.abc).
   bool get transcribed => File(p.join(dir, 'work', 'cover.abc')).existsSync();

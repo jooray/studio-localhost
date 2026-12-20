@@ -53,11 +53,21 @@ class Hardware {
       final gpu = File('/proc/driver/nvidia/version').existsSync()
           ? 'NVIDIA GPU'
           : (Directory('/dev/dri').existsSync() ? 'GPU (Vulkan possible)' : 'CPU only');
-      h = Hardware(os: 'linux', arch: arch, description: 'Linux $arch · $gpu', extra: {'gpu': gpu});
+      h = Hardware(os: 'linux', arch: arch, description: 'Linux $arch · $gpu', extra: {'gpu': gpu, 'memory_bytes': _linuxMemory()});
     } else {
       h = const Hardware(os: 'other', arch: '', description: 'Unsupported platform');
     }
     return _cached = h;
+  }
+
+  /// MemTotal of /proc/meminfo in bytes.
+  static int? _linuxMemory() {
+    try {
+      final m = RegExp(r'^MemTotal:\s+(\d+) kB', multiLine: true).firstMatch(File('/proc/meminfo').readAsStringSync());
+      return m == null ? null : int.parse(m[1]!) * 1024;
+    } catch (_) {
+      return null;
+    }
   }
 
   static String _run(String exe, List<String> args) {

@@ -21,7 +21,8 @@ import numpy as np
 
 from ..backend_base import Backend
 from ..common import Cancelled, use_system_ffmpeg
-from .prompt import FRAME_RATE, SAMPLE_RATE, SEMANTIC_MAX_TOKENS, continuation_budget, shape_request
+from .prompt import (FRAME_RATE, SAMPLE_RATE, continuation_budget, guidance, shape_request,
+                     whole_song_frames)
 
 _STAGES = {
     "Verifying model files": "load",
@@ -164,6 +165,9 @@ class MLXBackend(Backend):
         os.environ["MLX_ENABLE_TF32"] = "0"
         from lyra import YuE2Pipeline
 
+        from . import checkpoints
+        checkpoints.use(checkpoints.declared_repo(self.model_dir))
+
         backend = self
 
         class StudioPipeline(YuE2Pipeline):
@@ -193,9 +197,12 @@ class MLXBackend(Backend):
     def _cancel_fn(self, cancel):
         return lambda: cancel.is_set()
 
-    def _config(self, pipe, steps):
+    def _config(self, pipe, steps, sampling=None):
+        """The solver steps and the model's own sampling (registry "sampling"; default m-a-p's)."""
         from yue2.protocol import GenerationConfig
-        pipe.generation_config = GenerationConfig(ode_steps=int(steps))
+        sampling = sampling or {}
+        pipe.generation_config = GenerationConfig.from_dict(
+            {"ode_steps": int(steps), **{k: dict(sampling[k]) for k in ("abc", "semantic") if sampling.get(k)}})
 
     def _render(self, pipe, semantic, seed, cancel, start=None, start_t=1.0):
         """NAR + VAE for a SemanticResult; returns (audio, latents, timing).
@@ -300,19 +307,23 @@ class MLXBackend(Backend):
         from yue2.protocol import SongRequest
         shaped = shape_request(args)
         pipe = self._pipeline(args.get("precision") or "bf16")
-        self._config(pipe, args.get("steps") or 32)
+        self._config(pipe, args.get("steps") or 32, args.get("sampling"))
         request = SongRequest(style=shaped["style"], lyrics=shaped["lyrics"], cot=shaped["cot"],
-                              seed=int(args["seed"]), abc=shaped["abc"], cfg_scale=args.get("cfg_scale"),
+                              seed=int(args["seed"]), abc=shaped["abc"], cfg_scale=guidance(args),
                               id=args.get("request_id") or "song")
-        max_tokens = SEMANTIC_MAX_TOKENS
+        base = pipe.generation_config.semantic
+        max_tokens = base.max_tokens
         if args.get("max_seconds"):
-            max_tokens = max(1, min(SEMANTIC_MAX_TOKENS, int(round(float(args["max_seconds"]) * FRAME_RATE))))
-        semantic_sampling = {"max_tokens": max_tokens, "min_tokens": min(200, max_tokens)}
+            max_tokens = max(1, min(max_tokens, int(round(float(args["max_seconds"]) * FRAME_RATE))))
         self._token_totals = {"plan": pipe.generation_config.abc.max_tokens, "semantic": max_tokens}
-        config = pipe.effective_config(request, None, semantic_sampling)
         cancelled = self._cancel_fn(cancel)
         start = time.perf_counter()
         plan = pipe.plan(request=request, cancelled=cancelled)
+        # A long song has to leave room for its prompt and score in the model's context.
+        max_tokens = min(max_tokens, whole_song_frames(len(plan.prefix)))
+        self._token_totals["semantic"] = max_tokens
+        semantic_sampling = {"max_tokens": max_tokens, "min_tokens": min(base.min_tokens, max_tokens)}
+        config = pipe.effective_config(request, None, semantic_sampling)
         semantic = pipe.generate_semantic(plan, sampling=semantic_sampling, cancelled=cancelled)
         self.checkpoint(semantic.tokens, plan.abc, getattr(plan, "abc_ids", None), request.to_dict())
         audio, latents, render_timing = self._render(pipe, semantic, request.seed, cancel)
@@ -344,7 +355,7 @@ class MLXBackend(Backend):
         from yue2.pipeline import SemanticResult
         from yue2.protocol import SongRequest
         pipe = self._pipeline(args.get("precision") or "bf16")
-        self._config(pipe, args.get("steps") or 32)
+        self._config(pipe, args.get("steps") or 32, args.get("sampling"))
         src = source["request"]
         request = SongRequest(style=src.get("style", ""), lyrics=src.get("lyrics", ""),
                               cot=src.get("cot", "off"), seed=int(args["seed"]), abc=None,
@@ -384,9 +395,10 @@ class MLXBackend(Backend):
         from yue2.protocol import CODEC_OFFSET, SongRequest, negative_prefix, resolve_sampling
         shaped = shape_request(args)
         pipe = self._pipeline(args.get("precision") or "bf16")
-        self._config(pipe, args.get("steps") or 32)
+        self._config(pipe, args.get("steps") or 32, args.get("sampling"))
         request = SongRequest(style=shaped["style"], lyrics=shaped["lyrics"], cot=shaped["cot"],
-                              seed=int(args["seed"]), abc=None, id=args.get("request_id") or "song")
+                              seed=int(args["seed"]), abc=None, cfg_scale=guidance(args),
+                              id=args.get("request_id") or "song")
         cancelled = self._cancel_fn(cancel)
         start = time.perf_counter()
         plan, needs_plan = self._source_plan(pipe, source, request, args.get("reuse_score", True))
@@ -394,8 +406,9 @@ class MLXBackend(Backend):
             self._token_totals = {"plan": pipe.generation_config.abc.max_tokens}
             plan = pipe.plan(request=request, cancelled=cancelled)
         section = [int(c) + CODEC_OFFSET for c in source["codes"][a:b]]
-        budget = continuation_budget(len(section), args.get("add_seconds"), prefix_len=len(plan.prefix))
         base = resolve_sampling(None, pipe.generation_config.semantic)
+        budget = continuation_budget(len(section), args.get("add_seconds"), prefix_len=len(plan.prefix),
+                                     max_tokens=base.max_tokens)
         sampling = dataclasses.replace(base, max_tokens=budget, min_tokens=min(base.min_tokens, budget))
         self._token_totals = {"semantic": budget}
         negative = None

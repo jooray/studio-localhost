@@ -1,0 +1,49 @@
+# The Linux app as a tarball (x86_64), started once under a virtual display before it is kept.
+name: Linux build
+on:
+  push:
+    tags: ['v*']
+    branches: ['release-*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    # The oldest supported image, so the binary runs on older distributions too.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libmpv-dev xvfb
+      - name: Flutter
+        run: |
+          git clone --depth 1 -b 3.47.9 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get --enforce-lockfile
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test test/core_test.dart
+      - run: flutter build linux --release
+      - name: Pack
+        run: |
+          v=$(sed -n 's/^version: \(.*\)+.*/\1/p' pubspec.yaml)
+          n="localhost-recording-studio-$v-linux-x64"
+          mkdir -p out && cp -r build/linux/x64/release/bundle "out/$n"
+          cp LICENSE THIRD_PARTY.md "out/$n/"
+          tar -C out -czf "out/$n.tar.gz" "$n"
+          ldd "out/$n/localhost-studio" | grep "not found" && exit 1 || true
+      - name: Start it once
+        run: |
+          cd out/*-linux-x64
+          export LIBGL_ALWAYS_SOFTWARE=1 XDG_DATA_HOME="$RUNNER_TEMP/data"
+          STUDIO_SNAPSHOT="$GITHUB_WORKSPACE/out/shots" STUDIO_SNAPSHOT_QUIT=1 \
+          STUDIO_SNAPSHOT_SHOTS="main@1280x800=main.png;setup@1280x800=setup.png" \
+            timeout 120 xvfb-run -a ./localhost-studio
+          test -s "$GITHUB_WORKSPACE/out/shots/main.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64
+          path: |
+            out/*.tar.gz
+            out/shots/*.png

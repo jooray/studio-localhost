@@ -247,7 +247,8 @@ class GenerateForm extends ChangeNotifier {
         seconds: lengthSeconds,
         steps: s,
         precision: precisions.contains(precision) ? precision : null,
-        guided: covering && (coverStyle - 1).abs() > 1e-6,
+        // A cover sets its own style strength; a song takes the guidance its model asks for.
+        guided: ((covering ? coverStyle : (studio.model?.sampling?['cfg_scale'] as num? ?? 1)) - 1).abs() > 1e-6,
       ) *
       variants;
 

@@ -86,8 +86,9 @@ class MlxRuntime extends SidecarRuntime {
   /// The converted model folder: settings, the app's model root, or an existing download inside
   /// the engine checkout (`models/<repo name>`).
   String modelDir(ModelSpec model, ModelFormat format) {
+    // A folder the user brought holds the mlx-Yue conversion of YuE2-3B, no other model.
     final v = settings.runtime('mlx.modelDir');
-    if (v.isNotEmpty) return v;
+    if (v.isNotEmpty && format.convert == null) return v;
     final root = modelRoot(model, format);
     final own = p.join(root, modelName(format));
     if (Directory(root).existsSync()) return own;
@@ -103,7 +104,7 @@ class MlxRuntime extends SidecarRuntime {
   /// The VAE folder sits next to the model folder, never inside it.
   String vaeDir(ModelSpec model, ModelFormat format) {
     final v = settings.runtime('mlx.vaeDir');
-    if (v.isNotEmpty) return v;
+    if (v.isNotEmpty && format.convert == null) return v;
     return p.join(p.dirname(modelDir(model, format)), 'vae');
   }
 

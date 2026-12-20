@@ -23,7 +23,7 @@ import soundfile as sf
 
 from ..backend_base import Backend
 from ..common import Cancelled, read_audio, tmpdir
-from .prompt import FRAME_RATE, SAMPLE_RATE, SEMANTIC_MAX_TOKENS, shape_request
+from .prompt import FRAME_RATE, SAMPLE_RATE, SEMANTIC_MAX_TOKENS, guidance, shape_request
 
 _AR = re.compile(r"^\[AR\] (Score|Semantic) (\d+)/(\d+)")
 _AR_END = re.compile(r"^\[AR\] (Score|Semantic) song \d+: end token at step (\d+)")
@@ -234,7 +234,12 @@ class Yue2CppBackend(Backend):
 
     def _base_request(self, shaped, args):
         seed = int(args["seed"])
-        return {"style": shaped["style"], "lyrics": shaped["lyrics"], "cot": shaped["cot"],
+        # The model's own sampling (registry "sampling"); without one, yue2.cpp's defaults (m-a-p's).
+        sampling = args.get("sampling") or {}
+        extra = {f"{k}_sampling": dict(sampling[k]) for k in ("abc", "semantic") if sampling.get(k)}
+        if (scale := guidance(args)) is not None:
+            extra["cfg_scale"] = scale
+        return {**extra, "style": shaped["style"], "lyrics": shaped["lyrics"], "cot": shaped["cot"],
                 "abc": shaped["abc"] or "", "lm_seed": seed, "seed": seed, "steps": int(args.get("steps") or 32),
                 "output_format": "wav32"}
 
@@ -245,8 +250,6 @@ class Yue2CppBackend(Backend):
         request = self._base_request(shaped, args)
         if args.get("max_seconds"):
             request["duration"] = float(args["max_seconds"])
-        if args.get("cfg_scale") is not None:
-            request["cfg_scale"] = float(args["cfg_scale"])
         work = tmpdir("yue2cpp-")
         t0 = time.perf_counter()
         try:

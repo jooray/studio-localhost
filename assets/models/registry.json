@@ -128,6 +128,143 @@
       ]
     },
     {
+      "id": "yue2-rs-ftw-4.6b-v2",
+      "name": "YuE2-RS-FTW-4.6B v2",
+      "short_name": "FTW 4.6B",
+      "family": "yue2",
+      "by": "Ruach Studio, grown from M-A-P's YuE2-3B",
+      "summary": "YuE2 grown from 28 to 38 layers and trained further. Songs up to 8 minutes with vocals, 48 kHz stereo. Slower than YuE2-3B and needs more memory.",
+      "homepage": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2",
+      "speed": 0.74,
+      "default_for": ["sidecar-mlx", "sidecar-yue2cpp"],
+      "licence": {
+        "spdx": "CC-BY-NC-SA-4.0",
+        "name": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International",
+        "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/blob/main/LICENSE",
+        "summary": "The weights are for non-commercial use, with attribution to Ruach Studio and M-A-P; adaptations under the same licence. The authors let individual creators publish and sell the songs they make."
+      },
+      "features": {
+        "generate": true,
+        "instrumental": true,
+        "extend": true,
+        "rerender": true,
+        "abc_score": true,
+        "lyrics_sections": true,
+        "planning_modes": ["full", "melody", "off"]
+      },
+      "limits": {
+        "max_seconds": 480,
+        "max_tokens": 12000,
+        "frame_rate": 25,
+        "sample_rate": 48000,
+        "steps": [8, 32, 64],
+        "default_steps": 32
+      },
+      "sampling": {
+        "abc": {"temperature": 0.98, "top_p": 0.95, "top_k": 50, "repetition_penalty": 1.005, "penalty_window": 100, "min_tokens": 200, "max_tokens": 6144},
+        "semantic": {"temperature": 0.92, "top_p": 0.95, "top_k": 100, "repetition_penalty": 1.3, "penalty_window": 100, "min_tokens": 750, "max_tokens": 12000},
+        "cfg_scale": 1.6
+      },
+      "phone": {
+        "summary": "YuE2 grown from 28 to 38 layers and trained further. Songs up to 4 minutes on a phone, with vocals, 48 kHz stereo. Slower than YuE2-3B and needs more memory.",
+        "limits": { "max_seconds": 240, "max_tokens": 6000 },
+        "sampling": { "abc": { "max_tokens": 3072 }, "semantic": { "max_tokens": 6000 } }
+      },
+      "formats": [
+        {
+          "id": "mlx",
+          "engines": ["sidecar-mlx"],
+          "kind": "files",
+          "convert": "mlx-yue",
+          "requires": {"memory_bytes": 15000000000},
+          "repo": "goldhub/YuE2-RS-FTW-4.6B_v2",
+          "revision": "622cbab199a8098dfbb45c912c249de541dfd424",
+          "licence_note": "Ruach Studio's original weights, converted to MLX on this Mac; audio decoder YuE2-VAE-RS x3 v2 by Ruach Studio, CC BY-NC 4.0.",
+          "runtime": {
+            "name": "mlx-Yue",
+            "repo": "https://github.com/vanch007/mlx-Yue.git",
+            "commit": "c5b5a8190f78c74aa671a4caa19dae8b8e04b3d8",
+            "licence": "Apache-2.0"
+          },
+          "addons": [
+            {
+              "id": "cover",
+              "name": "Covers",
+              "note": "The SheetSage2 transcriber and its MERT-v2 parent, into the engine's Hugging Face cache",
+              "bytes": 2758554354
+            }
+          ],
+          "variants": [
+            {
+              "id": "8bit",
+              "name": "Original weights",
+              "note": "Converted on this Mac after the download; needs 24 GB free while it converts",
+              "patterns": ["ar-8bit.safetensors", "ar-bf16.safetensors", "nar-bf16.safetensors"],
+              "files": [
+                {"role": "source", "name": "source/config.json", "bytes": 958, "sha256": "8661be8f01a6b4a62de1cf14e6c29d322d1e58f916487041a74446d41955b716", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/config.json?download=true"},
+                {"role": "source", "name": "source/qwen.tiktoken", "bytes": 2561218, "sha256": "b2b1b8dfb5cc5f024bafc373121c6aba3f66f9a5a0269e243470a1de16a33186", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/qwen.tiktoken?download=true"},
+                {"role": "source", "name": "source/weights_manifest.json", "bytes": 178, "sha256": "5e16f5968d331752028adadbab23799a4c43e7adf1d8868c66802f543a5bb428", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/weights_manifest.json?download=true"},
+                {"role": "source", "name": "source/model.safetensors", "bytes": 9274907648, "sha256": "931726c912d105c115645e6428e49fd53b5c878eff212796212dd2e9ecceadca", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/model.safetensors?download=true"},
+                {"role": "source", "name": "source/LICENSE", "bytes": 20850, "sha256": "e66c269d4819aaab34b49ef5220c4ddab6756f21bb5180761a4eb8561f2b7bbd", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/LICENSE?download=true"},
+                {"role": "source", "name": "source/base/LICENSE", "bytes": 20309, "sha256": "060985741d20e70613b4c189c7de106cabd3fb2109fbbfb6d705c9d619417dd0", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/base/LICENSE?download=true"},
+                {"role": "source", "name": "source/base/THIRD_PARTY_NOTICES.md", "bytes": 793, "sha256": "14d3fd9f6fee86b4260b69b0979735b99ffec8c6b4db254567047a4215cd9af3", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/base/THIRD_PARTY_NOTICES.md?download=true"},
+                {"role": "source", "name": "source/base/licenses/SnakeBeta-NVIDIA-MIT.txt", "bytes": 1076, "sha256": "da9858d516047d82096d01c112a61bd67f26d289039464d668a1d45f91738ecc", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/base/licenses/SnakeBeta-NVIDIA-MIT.txt?download=true"},
+                {"role": "source", "name": "source/base/licenses/stable-audio-tools-MIT.txt", "bytes": 1069, "sha256": "a1fac33b7bcd791b74fb33aeb439f825e7277e239fc119fb7d2ab6f084a0c101", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/base/licenses/stable-audio-tools-MIT.txt?download=true"},
+                {"role": "vae", "name": "vae/model.safetensors", "bytes": 803071224, "sha256": "114da484c564a265a694f019d0715cde2f87da88815a054f72ce77c5250f1a0c", "url": "https://huggingface.co/goldhub/YuE2-VAE-RS-x3/resolve/bbe142eb29d7de26b1a9a713dfa723822fdfc6c4/VAE-RS/YuE2-VAE-RS-x3_v2.safetensors?download=true"}
+              ]
+            }
+          ]
+        },
+        {
+          "id": "gguf",
+          "engines": ["sidecar-yue2cpp", "android-native"],
+          "kind": "files",
+          "repo": "goldhub/YuE2-RS-FTW-4.6B_v2",
+          "requires": {"memory_bytes": 10500000000},
+          "licence_note": "GGUF files by Ruach Studio; audio decoder YuE2-Vae by M-A-P, CC BY-NC 4.0.",
+          "runtime": {
+            "name": "yue2.cpp",
+            "repo": "https://github.com/ServeurpersoCom/yue2.cpp.git",
+            "commit": "ecf74c145505acc5a726331a3e70a802656b7c31",
+            "licence": "MIT"
+          },
+          "addons": [
+            {
+              "id": "cover",
+              "name": "Covers",
+              "note": "The SheetSage2 transcriber, MERT-v2 beside it",
+              "files": [
+                {"role": "transcriber", "name": "SheetSage2-Q8_0.gguf", "bytes": 105629856, "sha256": "95d8fa8761753b4833782a52b68d5c0afa3bd3cfbc03d3dcbbf8ded0c13f611e", "url": "https://huggingface.co/Serveurperso/YuE2-GGUF/resolve/main/SheetSage2-Q8_0.gguf?download=true"},
+                {"role": "mert", "name": "MERT-v2-FullSong-Q8_0.gguf", "bytes": 902283712, "sha256": "35a6032ec7e8123c02becdefc7bfe10a3adb33faa8a1951dc0af864b4494b8ef", "url": "https://huggingface.co/Serveurperso/YuE2-GGUF/resolve/main/MERT-v2-FullSong-Q8_0.gguf?download=true"}
+              ]
+            }
+          ],
+          "variants": [
+            {
+              "id": "Q6_K",
+              "name": "Q6_K",
+              "note": "Recommended on phones",
+              "recommended_for": ["android-native"],
+              "files": [
+                {"role": "backbone", "name": "YuE2-RS-FTW-4.6B-Q6_K.gguf", "bytes": 3769449824, "sha256": "0a4ccbea619d58316d619291cc2f47d3be050fb8e8f509f07d8ea0d19c906034", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/YuE2-RS-FTW-4.6B-Q6_K.gguf?download=true"},
+                {"role": "vae", "name": "YuE2-Vae-F32.gguf", "bytes": 530497344, "sha256": "93e49dfb1970e89ad64cacb17cf13b5d05f6bb30ef7ed3adae3050bcb728638a", "url": "https://huggingface.co/Serveurperso/YuE2-GGUF/resolve/main/YuE2-Vae-F32.gguf?download=true"}
+              ]
+            },
+            {
+              "id": "Q8_0",
+              "name": "Q8_0",
+              "note": "Near lossless",
+              "recommended_for": ["sidecar-yue2cpp"],
+              "files": [
+                {"role": "backbone", "name": "YuE2-RS-FTW-4.6B-Q8_0.gguf", "bytes": 4880144736, "sha256": "f9fc6881c28e979fd9a5d10da3945ea1407363e8accb14bde57f7d39cf284399", "url": "https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2/resolve/622cbab199a8098dfbb45c912c249de541dfd424/YuE2-RS-FTW-4.6B-Q8_0.gguf?download=true"},
+                {"role": "vae", "name": "YuE2-Vae-F32.gguf", "bytes": 530497344, "sha256": "93e49dfb1970e89ad64cacb17cf13b5d05f6bb30ef7ed3adae3050bcb728638a", "url": "https://huggingface.co/Serveurperso/YuE2-GGUF/resolve/main/YuE2-Vae-F32.gguf?download=true"}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
       "id": "ace-music-v1-flash",
       "name": "ACE Music V1 Flash",
       "short_name": "ACE Flash",

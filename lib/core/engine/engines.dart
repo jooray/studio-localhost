@@ -58,6 +58,26 @@ List<EngineDescriptor> enginesFor(Hardware hw) {
   return engineCatalog.where((e) => e.hosts.any(keys.contains)).toList();
 }
 
+/// The model of a user who never picked one: the one they already set up (an app update does not
+/// move them to another), else the one the registry recommends for this hardware's engine, else
+/// the first that runs.
+ModelSpec? defaultModel(ModelRegistry registry, Hardware hw, {required bool Function(ModelSpec m) accepted}) {
+  final runnable = [for (final m in registry.models) if (selectEngine(hw, model: m) != null) m];
+  for (final m in runnable) {
+    if (accepted(m)) return m;
+  }
+  for (final m in runnable) {
+    if (m.defaultFor.contains(selectEngine(hw, model: m)!.id)) return m;
+  }
+  if (runnable.isNotEmpty) return runnable.first;
+  // No model fits the memory: name the first its engines could run, for the setup's message.
+  final engines = enginesFor(hw);
+  for (final m in registry.models) {
+    if (engines.any((e) => e.runs(m))) return m;
+  }
+  return null;
+}
+
 /// Hardware decides: Apple Silicon -> MLX, other desktops -> yue2.cpp, Android -> on-device
 /// yue2.cpp. A valid override from settings wins. With a model, only engines that can run it count.
 EngineDescriptor? selectEngine(Hardware hw, {String override = '', ModelSpec? model}) {

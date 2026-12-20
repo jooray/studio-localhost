@@ -87,6 +87,8 @@ class ModelSetup extends ChangeNotifier {
       final missing = [for (final x in req.entries) if (!File(x.value).existsSync()) x.key];
       final need = missing.isEmpty
           ? 0
+          : f.convert != null
+          ? _sourceBytes(rt as MlxRuntime, m, f, v)
           : (f.kind == 'files'
               ? _missingBytes(rt, m, f, v)
               : (rt is MlxRuntime ? _snapshotNeedBytes(rt, m, f, v) : v.bytes));
@@ -107,6 +109,21 @@ class ModelSetup extends ChangeNotifier {
     for (final x in v.files) {
       final path = req[x.name];
       if (path == null || File(path).existsSync()) continue;
+      final part = File('$path.part');
+      sum += x.bytes - (part.existsSync() ? part.lengthSync() : 0);
+    }
+    return sum;
+  }
+
+  /// What is left to download of a model that is converted here; nothing once it was converted
+  /// (only the check is missing then).
+  int _sourceBytes(MlxRuntime rt, ModelSpec m, ModelFormat f, ModelVariant v) {
+    final converted = File(p.join(rt.modelDir(m, f), 'conversion.json')).existsSync();
+    var sum = 0;
+    for (final x in v.files) {
+      if (converted && x.role == 'source') continue;
+      final path = p.join(rt.modelRoot(m, f), x.name);
+      if (File(path).existsSync()) continue;
       final part = File('$path.part');
       sum += x.bytes - (part.existsSync() ? part.lengthSync() : 0);
     }
@@ -164,7 +181,10 @@ class ModelSetup extends ChangeNotifier {
         final rt = SidecarRuntime.of(e.runtime, studio.settings);
         if (rt is MlxRuntime) {
           if (!rt.installed && !await _installMlx(rt, f)) return;
-          if ((await refresh()).missing.isNotEmpty && !await _setupMlxModel(rt, m, f)) return;
+          if ((await refresh()).missing.isNotEmpty &&
+              !await (f.convert != null ? _convertMlxModel(rt, m, f, v) : _setupMlxModel(rt, m, f))) {
+            return;
+          }
         } else if (rt is AceMlxRuntime) {
           if (!rt.installed && !await _installAce(rt, f)) return;
           if (!await _downloadFiles(rt.modelsDir(m, f), v.files)) return;
@@ -411,6 +431,41 @@ class ModelSetup extends ChangeNotifier {
       return false;
     });
     if (!ok) error = failure ?? 'Model setup failed. See the log.';
+    return ok;
+  }
+
+  /// A model mlx-Yue has no ready conversion of: the author's own files, converted on this Mac
+  /// (sidecar `mlx_convert`, run in the mlx-Yue venv). The originals are deleted afterwards.
+  Future<bool> _convertMlxModel(MlxRuntime rt, ModelSpec m, ModelFormat f, ModelVariant v) async {
+    final root = rt.modelRoot(m, f);
+    final converted = File(p.join(rt.modelDir(m, f), 'conversion.json')).existsSync();
+    final files = [for (final x in v.files) if (!converted || x.role != 'source') x];
+    if (!converted) {
+      // The converted copy (bf16 and 8 bits) is written while the originals are still there.
+      final copy = files.where((x) => x.role == 'source').fold(0, (n, x) => n + x.bytes) * 135 ~/ 100;
+      if (!await _checkDisk(_sourceBytes(rt, m, f, v) + copy)) return false;
+    }
+    if (!await _downloadFiles(root, files)) return false;
+    task = 'Converting ${m.name}';
+    progress = null;
+    progressText = 'This takes a few minutes';
+    notifyListeners();
+    final src = await SidecarProcess.extractSidecar();
+    String? failure;
+    final ok = await _run(rt.python(), [
+      '-m', 'studio_engine.mlx_convert', '--repo', f.repo, '--root', root, '--model-name', MlxRuntime.modelName(f),
+    ], cwd: rt.engineDir, env: {
+      'PYTHONPATH': src,
+      'PYTHONUNBUFFERED': '1',
+      'PYTHONNOUSERSITE': '1',
+      'MLX_ENABLE_TF32': '0',
+    }, onLine: (line) {
+      if (!line.startsWith('@result ')) return false;
+      final r = jsonDecode(line.substring(8)) as Map<String, dynamic>;
+      if (r['ok'] != true) failure = r['error'] as String?;
+      return true;
+    });
+    if (!ok) error = failure ?? 'The conversion failed. See the log.';
     return ok;
   }
 

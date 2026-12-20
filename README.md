@@ -8,11 +8,16 @@ again") it asks whether you want to support it, with an e-book as thanks; Settin
 "Support the project" link. Either one only opens a page in your browser: the app itself sends nothing.
 
 The app is model-agnostic. Models come from a registry (`assets/models/registry.json`) that
-declares each model's files, licence, features and limits. Two models are in it, and you pick
+declares each model's files, licence, features and limits. Three models are in it, and you pick
 one in the recording settings; every song keeps the model it was made with:
 
 - [YuE2-3B](https://huggingface.co/m-a-p/YuE2-3B) by M-A-P: 48 kHz stereo songs with vocals, up
   to 6 minutes, covers of a recording.
+- [YuE2-RS-FTW-4.6B v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2) by Ruach Studio: YuE2
+  grown from 28 to 38 layers and trained further, songs up to 8 minutes. The default on a new
+  install on a Mac or Linux; phones start with the faster YuE2-3B. Slower than YuE2-3B and
+  needs more memory (16 GB on a Mac, 12 GB on a phone, where songs go up to 4 minutes). On a Mac the app downloads the original
+  weights and converts them to MLX itself.
 - ACE Music V1 Flash by [ACE Music](https://acemusic.ai) (acemusic.ai, TimeDomain, Inc.): songs
   up to 10 minutes with vocals in 30 languages, 48 kHz stereo. It plans the song (tempo, key,
   metre, length), can write a score first, then records. You can set the tempo and key
@@ -60,14 +65,16 @@ Download sizes: YuE2, about 3.5 GB on Android (Q6_K GGUF + VAE), about 10.5 GB o
 (MLX; mlx-Yue checks both AR precisions, so both are downloaded), 3.2–4.3 GB for GGUF on Linux.
 ACE Music, about 13.7 GB on Apple Silicon (the original weights; the language model is quantized
 to 4 or 8 bits when it loads) and 5.6 GB on Android (GGUF: language model Q4_K_M, DiT Q8_0,
-decoder F16).
+decoder F16). YuE2-RS-FTW-4.6B takes 10.1 GB on a Mac (24 GB free while it converts), 4.3 GB on
+Android and 5.4 GB on Linux.
 
 ## Install
 
 - **Android:** [Zapstore](https://zapstore.dev/apps/io.github.jooray.localhoststudio), or the signed APK from the releases page. arm64-v8a, Android 14+.
 - **macOS:** `Localhost Recording Studio.app` (Apple Silicon recommended). Not notarized yet:
   right-click > Open the first time.
-- **Linux:** build from source (below).
+- **Linux:** the x86_64 tarball from the releases page (unpack it and run `localhost-studio`; needs GTK 3 and
+  libmpv), or build from source (below).
 
 On first start the app opens the model setup: pick the weights, read and accept the licence,
 and it downloads them (and on desktop installs the engine runtime) for you.

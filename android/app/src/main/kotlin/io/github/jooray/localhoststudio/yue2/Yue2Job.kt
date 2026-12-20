@@ -16,6 +16,14 @@ import kotlin.math.roundToInt
 class Yue2Job(val dir: File, private val song: JSONObject) {
     val work = File(dir, "work").apply { mkdirs() }
     private val params = song.optJSONObject("params") ?: JSONObject()
+    private val sampling = params.optJSONObject("sampling") ?: JSONObject()
+
+    /** The longest song the model writes: its own token cap, or YuE2-3B's 6 minutes. */
+    private val maxSeconds = sampling.optJSONObject("semantic")?.optInt("max_tokens", 0)?.takeIf { it > 0 }
+        ?.let { it / FRAME_RATE.toDouble() } ?: MAX_SECONDS
+
+    /** The longest score it may plan before the music. */
+    private val maxScoreTokens = sampling.optJSONObject("abc")?.optInt("max_tokens", 0)?.takeIf { it > 0 } ?: 4096
     private val extend = song.optJSONObject("extend") ?: JSONObject()
     private val cover = song.optJSONObject("cover") ?: JSONObject()
     val kind: String = song.optString("kind", "generate")
@@ -104,7 +112,13 @@ class Yue2Job(val dir: File, private val song: JSONObject) {
         req.put("lm_seed", seed)
         req.put("seed", seed)
         req.put("steps", params.optInt("steps", 32))
-        if (params.has("cfg_scale") && !params.isNull("cfg_scale")) req.put("cfg_scale", params.optDouble("cfg_scale"))
+        // The model's own sampling (registry "sampling"); without one, yue2.cpp's defaults (m-a-p's).
+        // A cover's style strength wins over the guidance the model asks for.
+        for (stage in listOf("abc", "semantic")) sampling.optJSONObject(stage)?.let { req.put("${stage}_sampling", it) }
+        for (from in listOf(params, sampling)) {
+            if (req.has("cfg_scale") || !from.has("cfg_scale") || from.isNull("cfg_scale")) continue
+            req.put("cfg_scale", from.optDouble("cfg_scale"))
+        }
         req.put("output_format", "mp3")
         req.put("mp3_bitrate", 192)
         when (kind) {
@@ -138,8 +152,8 @@ class Yue2Job(val dir: File, private val song: JSONObject) {
                 req.put("source_start", a / FRAME_RATE.toDouble())
                 req.put("source_end", if (b == n) -1.0 else b / FRAME_RATE.toDouble())
                 val section = (b - a) / FRAME_RATE.toDouble()
-                durationS = if (extend.isNull("add_seconds") || !extend.has("add_seconds")) MAX_SECONDS
-                else minOf(MAX_SECONDS, section + extend.optDouble("add_seconds", 30.0))
+                durationS = if (extend.isNull("add_seconds") || !extend.has("add_seconds")) maxSeconds
+                else minOf(maxSeconds, section + extend.optDouble("add_seconds", 30.0))
                 if (shaped.cot != "off" && params.optBoolean("reuse_score", true)) {
                     File(src, "score.abc").takeIf { it.exists() }?.let { req.put("abc", it.readText()) }
                 }
@@ -149,18 +163,23 @@ class Yue2Job(val dir: File, private val song: JSONObject) {
                 }
             }
             else -> {
-                durationS = if (params.has("max_seconds") && !params.isNull("max_seconds")) params.optDouble("max_seconds") else MAX_SECONDS
+                durationS = if (params.has("max_seconds") && !params.isNull("max_seconds")) params.optDouble("max_seconds") else maxSeconds
             }
         }
         req.put("duration", durationS)
         return req.toString()
     }
 
-    /** KV cache: prefix + score (up to 4096) + 2 x frames for the flow-matching chunk. */
+    /**
+     * KV cache rows: prefix + score + 2 x frames, so one flow-matching chunk holds the whole song.
+     * Guidance keeps a second cache beside the first, all of it resident: it gets only the rows
+     * composing needs, and a long song is mixed in more than one chunk.
+     */
     fun maxSeq(): Int {
         val frames = (durationS * FRAME_RATE).toInt()
         val textTokens = params.optString("style").length + params.optString("lyrics").length + 256
-        return (((4096 + textTokens + 2 * frames + 64) + 1023) / 1024 * 1024).coerceIn(8192, 24576)
+        val rows = if (sampling.optDouble("cfg_scale", 1.0) != 1.0) frames else 2 * frames
+        return (((maxScoreTokens + textTokens + rows + 64) + 1023) / 1024 * 1024).coerceIn(8192, 24576)
     }
 
     /** After a successful run: the shared layout and the result fields for song.json. */

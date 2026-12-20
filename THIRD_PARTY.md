@@ -52,6 +52,7 @@ setup flow and accepted before download. Each song stores the model id and licen
 | Model | Files | Licence |
 |---|---|---|
 | YuE2-3B by M-A-P | [Serveurperso/YuE2-GGUF](https://huggingface.co/Serveurperso/YuE2-GGUF) (GGUF), [vanch007/mlx-Yue2-3B](https://huggingface.co/vanch007/mlx-Yue2-3B) (MLX) | CC BY-NC 4.0 (non-commercial) |
+| YuE2-RS-FTW-4.6B v2 by Ruach Studio, grown from YuE2-3B | [goldhub/YuE2-RS-FTW-4.6B_v2](https://huggingface.co/goldhub/YuE2-RS-FTW-4.6B_v2) (original weights, converted to MLX on the user's Mac; GGUF for yue2.cpp), audio decoder [YuE2-VAE-RS-x3](https://huggingface.co/goldhub/YuE2-VAE-RS-x3) v2 on Macs, M-A-P's YuE2-Vae elsewhere | CC BY-NC-SA 4.0 (the authors let individual creators publish and sell their songs); both decoders CC BY-NC 4.0 |
 | ACE Music V1 Flash by [ACE Music](https://acemusic.ai) (TimeDomain, Inc.) | [ACE-Music/ACE-Music-V1-Flash](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash) (original weights, desktop); [joorei/ACE-Music-V1-Flash-GGUF](https://huggingface.co/joorei/ACE-Music-V1-Flash-GGUF), a GGUF conversion for phones (language model Q4_K_M, DiT Q8_0, decoder F16) based on ACE Music v1 Flash, made by `android/tools/convert-acemusic-gguf.sh` | ACE Music v1 Flash Community License Agreement, with its Acceptable Use Policy; the language model derives from Qwen3.5-2B-Base (Apache-2.0) |
 
 NOTICE for ACE Music: "ACE Music v1 Flash is licensed under the ACE Music v1 Flash Community

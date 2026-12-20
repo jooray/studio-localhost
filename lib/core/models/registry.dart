@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 
@@ -14,8 +15,24 @@ class ModelRegistry {
     return ModelRegistry.fromJson(jsonDecode(text) as Map<String, dynamic>);
   }
 
-  factory ModelRegistry.fromJson(Map<String, dynamic> j) =>
-      ModelRegistry([for (final m in (j['models'] as List)) ModelSpec.fromJson(Map<String, dynamic>.from(m as Map))]);
+  /// [phone]: read the models' "phone" part too (default: on Android).
+  factory ModelRegistry.fromJson(Map<String, dynamic> j, {bool? phone}) => ModelRegistry([
+        for (final m in (j['models'] as List))
+          ModelSpec.fromJson(_forDevice(Map<String, dynamic>.from(m as Map), phone ?? Platform.isAndroid)),
+      ]);
+
+  /// A model's "phone" object holds what differs there (a shorter longest song, a shorter score:
+  /// the memory of the engine's cache grows with both).
+  static Map<String, dynamic> _forDevice(Map<String, dynamic> m, bool phone) =>
+      phone && m['phone'] is Map ? _merge(m, Map<String, dynamic>.from(m['phone'] as Map)) : m;
+
+  static Map<String, dynamic> _merge(Map<String, dynamic> base, Map<String, dynamic> over) => {
+        ...base,
+        for (final e in over.entries)
+          e.key: e.value is Map && base[e.key] is Map
+              ? _merge(Map<String, dynamic>.from(base[e.key] as Map), Map<String, dynamic>.from(e.value as Map))
+              : e.value,
+      };
 
   ModelSpec? byId(String? id) {
     for (final m in models) {
@@ -171,6 +188,10 @@ class ModelFormat {
   String get revision => _j['revision'] as String? ?? 'main';
   List<String> get engines => List<String>.from(_j['engines'] as List? ?? const []);
   Map<String, dynamic> get runtime => Map<String, dynamic>.from(_j['runtime'] as Map? ?? const {});
+
+  /// The downloaded files are the author's originals and are converted on this machine before
+  /// the engine can load them ("mlx-yue": studio_engine.mlx_convert). Null: used as they are.
+  String? get convert => _j['convert'] as String?;
   String? get licenceNote => _j['licence_note'] as String?;
 
   /// What the device needs for this format (registry "requires"): {"memory_bytes": N,
@@ -223,6 +244,20 @@ class ModelSpec {
   String get by => _j['by'] as String? ?? '';
   String get summary => _j['summary'] as String? ?? '';
   String get homepage => _j['homepage'] as String? ?? '';
+
+  /// How the model itself wants to be sampled ({abc, semantic, cfg_scale}); null: the engine's
+  /// defaults. A song records it with its parameters, so every engine and later takes use the same.
+  Map<String, dynamic>? get sampling {
+    final s = _j['sampling'];
+    return s is Map ? Map<String, dynamic>.from(s) : null;
+  }
+
+  /// Speed against the first model of its family on the same engine (YuE2-3B: 1), for estimates
+  /// made before a song of this model was finished here.
+  double get speed => (_j['speed'] as num? ?? 1).toDouble();
+
+  /// Engines on which this model is the one to start with (a first run, nothing picked yet).
+  List<String> get defaultFor => List<String>.from(_j['default_for'] as List? ?? const []);
 
   /// Short name for tight cells ("ACE"); the name's first word when the registry has none.
   String get shortName => _j['short_name'] as String? ?? name.split(' ').first;

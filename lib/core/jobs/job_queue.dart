@@ -161,6 +161,7 @@ class JobQueue extends ChangeNotifier {
   Future<Song> submit(String title, Map<String, dynamic> fields,
       {Future<void> Function(Song song)? prepare, ModelSpec? model}) async {
     final ctx = studio.context(model: model);
+    final params = fields['params'], sampling = ctx.model.sampling;
     final song = await library.create(title, {
       'kind': 'generate',
       'model': {
@@ -172,6 +173,7 @@ class JobQueue extends ChangeNotifier {
       },
       'engine': {'id': studio.descriptorFor(ctx.model)!.id, 'app_version': appVersion},
       ...fields,
+      if (params is Map && sampling != null) 'params': {...params, 'sampling': sampling},
     });
     if (prepare != null) await prepare(song);
     await _hand(song);
@@ -345,8 +347,12 @@ class JobQueue extends ChangeNotifier {
 
   String get _key => engine?.descriptor.id ?? 'engine';
 
-  /// The calibration key of the engine that runs [m] (estimates before a song is queued).
-  String _keyFor(ModelSpec? m) => (m == null ? null : studio.descriptorFor(m)?.id) ?? _key;
+  /// The calibration key of the engine that runs [m]. A model with a speed of its own in its
+  /// family (a deeper YuE2) keeps its own measurements.
+  String _keyFor(ModelSpec? m) {
+    final key = (m == null ? null : studio.descriptorFor(m)?.id) ?? _key;
+    return m == null || m.speed == 1 ? key : '$key-${m.id}';
+  }
 
   int _expectedFrames(Song s, LiveJob j) {
     if (j.tokenFrames != null) return j.tokenFrames!;
@@ -356,7 +362,7 @@ class JobQueue extends ChangeNotifier {
     final ext = s.extend;
     final cap = s.kind == 'extend'
         ? ((ext['section_seconds'] as num? ?? 30) + (ext['add_seconds'] as num? ?? 300)) * fr
-        : (s.params['max_seconds'] as num? ?? 360) * fr;
+        : (s.params['max_seconds'] as num? ?? studio.modelOf(s)?.limits.maxSeconds ?? 360) * fr;
     return math.min(maxTokens, cap.round());
   }
 
@@ -375,14 +381,15 @@ class JobQueue extends ChangeNotifier {
     final d = ace
         ? (fast ? (tps: 70.0, nar: 0.0013, vae: 0.012) : (tps: 3.0, nar: 0.06, vae: 2.4))
         : (fast ? (tps: 40.0, nar: 0.0015, vae: 0.0015) : (tps: 0.85, nar: 0.2, vae: 0.02));
+    final speed = m?.speed ?? 1;
     return (
       // A cover's transcription, seconds per unit the engine reports (MLX: 30 s windows; the phone
       // pads the recording into one 300 s window).
-      listen: studio.settings.calib('listen_spu-$key', fast ? 10 : 180),
+      listen: studio.settings.calib('listen_spu-$_key', fast ? 10 : 180),
       // ACE Music loads its language model and plans the song (and its score) before any music.
       setup: ace ? (fast ? 10.0 : 1100.0) : 0.0,
-      tps: studio.settings.calib('ar_tps-$key-${precision ?? 'q'}', d.tps),
-      nar: studio.settings.calib('nar_spfs-$key', d.nar),
+      tps: studio.settings.calib('ar_tps-$key-${precision ?? 'q'}', d.tps * speed),
+      nar: studio.settings.calib('nar_spfs-$key', d.nar / speed),
       vae: studio.settings.calib('vae_spf-$key', d.vae),
     );
   }
@@ -458,26 +465,28 @@ class JobQueue extends ChangeNotifier {
     final frames = (s.meta['token_frames'] as num?)?.toDouble() ?? 0;
     if (st is! Map || frames <= 0 || s.meta['resume'] == true) return;
     final sem = st['semantic'], nar = st['nar'], vae = st['vae'];
+    final key = _keyFor(studio.modelOf(s));
     if ((s.kind == 'generate' || s.kind == 'cover') && sem is num && sem > 1) {
-      studio.settings.setCalib('ar_tps-$_key-${s.precision ?? 'q'}', frames / sem * (s.guided ? guidedCost : 1));
+      studio.settings.setCalib('ar_tps-$key-${s.precision ?? 'q'}', frames / sem * (s.guided ? guidedCost : 1));
     }
     if (s.kind == 'extend') return;
-    if (nar is num && nar > 0) studio.settings.setCalib('nar_spfs-$_key', nar / (frames * s.solveSteps));
-    if (vae is num && vae > 0) studio.settings.setCalib('vae_spf-$_key', vae / frames);
+    if (nar is num && nar > 0) studio.settings.setCalib('nar_spfs-$key', nar / (frames * s.solveSteps));
+    if (vae is num && vae > 0) studio.settings.setCalib('vae_spf-$key', vae / frames);
   }
 
   void _calibrate(Song s, Map<String, dynamic> r) {
     final t = r['engine_timing'];
     if (t is! Map) return;
     final sem = t['semantic'];
+    final key = _keyFor(studio.modelOf(s));
     final frames = (r['token_frames'] as num?)?.toInt() ?? 0;
     if (sem is Map && sem['output_tps'] is num && (sem['output_tokens'] as num? ?? 0) > 50) {
-      studio.settings.setCalib('ar_tps-$_key-${s.precision ?? 'q'}', (sem['output_tps'] as num).toDouble());
+      studio.settings.setCalib('ar_tps-$key-${s.precision ?? 'q'}', (sem['output_tps'] as num) * (s.guided ? guidedCost : 1));
     }
     if (s.kind == 'extend' || frames <= 0) return;
     final steps = s.solveSteps;
-    if (t['nar_seconds'] is num) studio.settings.setCalib('nar_spfs-$_key', (t['nar_seconds'] as num) / (frames * steps));
-    if (t['vae_seconds'] is num) studio.settings.setCalib('vae_spf-$_key', (t['vae_seconds'] as num) / frames);
+    if (t['nar_seconds'] is num) studio.settings.setCalib('nar_spfs-$key', (t['nar_seconds'] as num) / (frames * steps));
+    if (t['vae_seconds'] is num) studio.settings.setCalib('vae_spf-$key', (t['vae_seconds'] as num) / frames);
   }
 
   @override

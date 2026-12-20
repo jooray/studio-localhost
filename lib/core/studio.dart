@@ -63,11 +63,7 @@ class Studio extends ChangeNotifier {
   ModelSpec? get model {
     final m = registry.byId(settings.activeModel);
     if (m != null) return m;
-    final engines = enginesFor(hardware);
-    for (final mm in registry.models) {
-      if (engines.any((e) => e.runs(mm))) return mm;
-    }
-    return null;
+    return defaultModel(registry, hardware, accepted: (m) => settings.licenceAccepted(m.id, m.licence.spdx));
   }
 
   ModelFormat? get format {

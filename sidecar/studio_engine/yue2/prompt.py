@@ -41,6 +41,21 @@ def shape_request(args: dict) -> dict:
     return {"style": style, "lyrics": lyrics, "cot": mode, "abc": abc}
 
 
+def guidance(args: dict) -> float | None:
+    """The guidance scale: the song's own (a cover's style strength), else the model's, else None
+    (m-a-p's default: 1.0, and 1.01 without a score)."""
+    for value in (args.get("cfg_scale"), (args.get("sampling") or {}).get("cfg_scale")):
+        if value is not None:
+            return float(value)
+    return None
+
+
+def whole_song_frames(prefix_len: int) -> int:
+    """The longest song one window of the sound stage holds whole: the context carries the prompt,
+    the music tokens and one latent frame for each of them."""
+    return max(1, (CONTEXT - prefix_len - 3) // 2)
+
+
 def continuation_budget(section_len: int, add_seconds: float | None, prefix_len: int = 0,
                         max_tokens: int = SEMANTIC_MAX_TOKENS) -> int:
     """New frames the AR may write: the requested length counts the section (as yue2.cpp)."""
