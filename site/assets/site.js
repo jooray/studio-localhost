@@ -331,7 +331,7 @@
                     ['steps', 'Steps'], ['seed', 'Seed'], ['render_time', 'Render time']];
         rows.forEach(function (r) {
           if (m[r[0]] == null || m[r[0]] === '') return;
-          var existing = r[0] === 'device' ? meta.querySelector('div:nth-child(2) dd') : null;
+          var existing = r[0] === 'device' ? meta.querySelector(':scope > div:nth-child(2) dd') : null;
           if (existing) { existing.textContent = String(m[r[0]]); return; }
           var d = document.createElement('div'), dt = document.createElement('dt'), dd = document.createElement('dd');
           dt.textContent = r[1]; dd.textContent = String(m[r[0]]);
