@@ -120,6 +120,10 @@ dependencies {
     implementation("androidx.core:core-ktx:1.17.0")
     // Song playback (AudioPlayerChannel). Pure Java/Kotlin; replaces media_kit/libmpv on Android.
     implementation("androidx.media3:media3-exoplayer:1.8.0")
+    // not used directly: media3 asks for guava 33.3.1, which has CVE-2026-102554
+    constraints {
+        implementation("com.google.guava:guava:33.7.2-android") { because("CVE-2026-102554, fixed in 33.7.2") }
+    }
     // JVM unit tests (the ACE orchestration core); android.jar's org.json is a stub there.
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
